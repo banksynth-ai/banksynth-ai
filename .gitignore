@@ -40,3 +40,5 @@ emissions.csv
 frontend/node_modules/
 frontend/dist/
 publier_github.bat
+maj_github.bat
+commit_msg.txt

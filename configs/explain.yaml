@@ -23,3 +23,6 @@ decision:                # fixed BEFORE the results
   min_gain_pts_vs_mono_A: 20
   p95_max_s: 15
   critical_cases_must_pass: true
+
+agent:                   # bonus: conversational agent with restricted tools
+  model: mistral:7b      # supports tool calling in Ollama; qwen2.5:7b is an alternative
