@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { CornerDownLeft, FileWarning, Moon, Search } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { alerts } from "../demo/data";
+import { useApp } from "../state";
 
 export interface PaletteNav { to: string; label: string; icon: LucideIcon }
 
@@ -11,14 +12,15 @@ export default function CommandPalette({ nav, onClose, toggleTheme }: { nav: Pal
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
   const go = useNavigate();
+  const { t } = useApp();
 
   const items = useMemo(() => {
     const s = q.trim().toLowerCase();
     const pages = nav.map((n) => ({ group: "Pages", label: n.label, icon: n.icon, run: () => go(n.to) }));
-    const al = alerts.map((a) => ({ group: "Alertes", label: `${a.case_id} · score ${a.score.toFixed(2)} · ${a.category.replace("_", " ")}`, icon: FileWarning, run: () => go(`/alertes?id=${a.case_id}`) }));
-    const actions = [{ group: "Actions", label: "Changer de thème", icon: Moon, run: toggleTheme }];
+    const al = alerts.map((a) => ({ group: t("Alertes", "Alerts"), label: `${a.case_id} · score ${a.score.toFixed(2)} · ${a.category.replace("_", " ")}`, icon: FileWarning, run: () => go(`/alertes?id=${a.case_id}`) }));
+    const actions = [{ group: "Actions", label: t("Changer de thème", "Switch theme"), icon: Moon, run: toggleTheme }];
     return [...pages, ...actions, ...al].filter((x) => !s || x.label.toLowerCase().includes(s)).slice(0, 14);
-  }, [q, nav, go, toggleTheme]);
+  }, [q, nav, go, toggleTheme, t]);
 
   useEffect(() => { setI(0); }, [q]);
   useEffect(() => {
@@ -35,15 +37,15 @@ export default function CommandPalette({ nav, onClose, toggleTheme }: { nav: Pal
   let lastGroup = "";
   return (
     <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div className="palette" role="dialog" aria-label="Recherche rapide" onClick={(e) => e.stopPropagation()}
+      <motion.div className="palette" role="dialog" aria-label={t("Recherche rapide", "Quick search")} onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, y: -12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
         <label className="input">
           <Search size={20} />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une page, une alerte, une action…" />
-          <span className="kbd">Échap</span>
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Chercher une page, une alerte, une action…", "Search a page, an alert, an action…")} />
+          <span className="kbd">{t("Échap", "Esc")}</span>
         </label>
         <ul role="listbox">
-          {items.length === 0 && <li style={{ cursor: "default" }}>Aucun résultat pour « {q} ».</li>}
+          {items.length === 0 && <li style={{ cursor: "default" }}>{t("Aucun résultat pour", "No results for")} « {q} ».</li>}
           {items.map((it, k) => {
             const head = it.group !== lastGroup ? <div className="group" key={`g-${it.group}`}>{it.group}</div> : null;
             lastGroup = it.group;

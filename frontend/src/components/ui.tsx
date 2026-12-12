@@ -174,7 +174,7 @@ export function Trace({ steps }: { steps: { label: string; detail: string; state
 }
 
 export function Toaster() {
-  const { toasts, dismiss } = useApp();
+  const { toasts, dismiss, t: tr } = useApp();
   const icon = { success: CheckCircle2, error: AlertCircle, info: Info, warning: TriangleAlert };
   const tone = { success: "success", error: "error", info: "brand", warning: "warning" } as const;
   return (
@@ -184,7 +184,7 @@ export function Toaster() {
           <motion.div key={t.id} className="toast" layout initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, x: 40 }} transition={{ type: "spring", stiffness: 400, damping: 32 }}>
             <FeaturedIcon icon={icon[t.tone]} tone={tone[t.tone]} />
             <div style={{ flex: 1 }}><b>{t.title}</b>{t.body && <p>{t.body}</p>}</div>
-            <button className="btn ghost icon sm" onClick={() => dismiss(t.id)} aria-label="Fermer"><X size={18} /></button>
+            <button className="btn ghost icon sm" onClick={() => dismiss(t.id)} aria-label={tr("Fermer", "Close")}><X size={18} /></button>
           </motion.div>
         ))}
       </AnimatePresence>

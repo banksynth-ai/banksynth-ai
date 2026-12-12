@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import type { ReactNode } from "react";
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  Activity, BarChart3, Bell, ChevronRight, FlaskConical, Home, LayoutDashboard, MessagesSquare, Moon,
-  ScanSearch, ScrollText, Search, Settings, ShieldCheck, Sun, TriangleAlert,
+  Activity, BarChart3, Bell, Check, ChevronRight, ChevronsUpDown, Download, FlaskConical, Home, Keyboard, Languages,
+  LayoutDashboard, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, Power, ScanSearch, ScrollText, Search, Settings,
+  ShieldCheck, Sun, TriangleAlert, Wrench,
 } from "lucide-react";
-import { alerts, notifications } from "./demo/data";
-import { Avatar, Toaster } from "./components/ui";
+import { alerts } from "./demo/data";
+import { Avatar, downloadCsv, Toaster } from "./components/ui";
 import CommandPalette from "./components/CommandPalette";
 import Dashboard from "./pages/Dashboard";
 import SyntheticLab from "./pages/SyntheticLab";
@@ -18,103 +20,192 @@ import Audit from "./pages/Audit";
 import SettingsPage from "./pages/Settings";
 import { useApp } from "./state";
 
-const NAV = [
-  { to: "/dashboard", label: "Tableau de bord", group: "Général", icon: LayoutDashboard },
-  { to: "/alertes", label: "Alertes", group: "Analyse", icon: ScanSearch, count: true },
-  { to: "/assistant", label: "Assistant", group: "Analyse", icon: MessagesSquare },
-  { to: "/lab", label: "Lab synthétique", group: "Modèles", icon: FlaskConical },
-  { to: "/benchmark", label: "Benchmark", group: "Modèles", icon: BarChart3 },
-  { to: "/ops", label: "Exploitation et ROI", group: "Pilotage", icon: Activity },
-  { to: "/audit", label: "Journal d'audit", group: "Pilotage", icon: ScrollText },
-  { to: "/parametres", label: "Paramètres", group: "Pilotage", icon: Settings },
-];
-
 export interface Outage { detector: boolean; llm: boolean }
 
 function readTheme(): "light" | "dark" {
   try { const t = localStorage.getItem("bs-theme"); if (t === "light" || t === "dark") return t; } catch { /* no storage */ }
   return "light";
 }
+function readSide(): boolean {
+  try { return localStorage.getItem("bs-side") !== "0"; } catch { return true; }
+}
+
+/** Small dropdown that closes on outside click. */
+function Menu({ button, children, open, setOpen, width = 320 }: { button: ReactNode; children: ReactNode; open: boolean; setOpen: (v: boolean) => void; width?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const out = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("mousedown", out);
+    return () => window.removeEventListener("mousedown", out);
+  }, [setOpen]);
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      {button}
+      <AnimatePresence>
+        {open && (
+          <motion.div className="popover" style={{ width }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 export default function App() {
+  const { t, lang, setLang, notices, readAll, readOne, me, team, setMe, decisions, toast, log } = useApp();
   const [outage, setOutage] = useState<Outage>({ detector: false, llm: false });
   const [theme, setTheme] = useState<"light" | "dark">(readTheme);
+  const [side, setSide] = useState<boolean>(readSide);
   const [palette, setPalette] = useState(false);
-  const [bell, setBell] = useState(false);
-  const bellRef = useRef<HTMLDivElement>(null);
+  const [help, setHelp] = useState(false);
+  const [menu, setMenu] = useState<"" | "bell" | "tools" | "me">("");
   const location = useLocation();
-  const { decisions } = useApp();
+  const go = useNavigate();
+
+  const NAV = [
+    { to: "/dashboard", label: t("Tableau de bord", "Dashboard"), group: t("Général", "General"), icon: LayoutDashboard },
+    { to: "/alertes", label: t("Alertes", "Alerts"), group: t("Analyse", "Analysis"), icon: ScanSearch, count: true },
+    { to: "/assistant", label: t("Assistant", "Assistant"), group: t("Analyse", "Analysis"), icon: MessagesSquare },
+    { to: "/lab", label: t("Lab synthétique", "Synthetic lab"), group: t("Modèles", "Models"), icon: FlaskConical },
+    { to: "/benchmark", label: "Benchmark", group: t("Modèles", "Models"), icon: BarChart3 },
+    { to: "/ops", label: t("Exploitation et ROI", "Operations & ROI"), group: t("Pilotage", "Operations"), icon: Activity },
+    { to: "/audit", label: t("Journal d'audit", "Audit log"), group: t("Pilotage", "Operations"), icon: ScrollText },
+    { to: "/parametres", label: t("Paramètres", "Settings"), group: t("Pilotage", "Operations"), icon: Settings },
+  ];
   const current = NAV.find((n) => location.pathname.startsWith(n.to));
   const pending = alerts.filter((a) => !decisions[a.case_id]).length;
-  const toggleTheme = useCallback(() => setTheme((t) => (t === "dark" ? "light" : "dark")), []);
+  const unread = notices.filter((n) => n.unread).length;
+  const toggleTheme = useCallback(() => setTheme((x) => (x === "dark" ? "light" : "dark")), []);
+  const toggleSide = useCallback(() => setSide((x) => !x), []);
+  const toggleLang = useCallback(() => setLang(lang === "fr" ? "en" : "fr"), [lang, setLang]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("bs-theme", theme); } catch { /* ignore */ }
   }, [theme]);
+  useEffect(() => { try { localStorage.setItem("bs-side", side ? "1" : "0"); } catch { /* ignore */ } }, [side]);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); } };
-    const out = (e: MouseEvent) => { if (bellRef.current && !bellRef.current.contains(e.target as Node)) setBell(false); };
-    window.addEventListener("keydown", k); window.addEventListener("mousedown", out);
-    return () => { window.removeEventListener("keydown", k); window.removeEventListener("mousedown", out); };
-  }, []);
+    const k = (e: KeyboardEvent) => {
+      const typing = ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); }
+      if (!typing && e.key === "?") setHelp((h) => !h);
+      if (e.key === "Escape") { setHelp(false); setMenu(""); }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [toggleSide]);
+
+  const exportAlerts = () => {
+    downloadCsv("alertes.csv", alerts.map((a) => ({ id: a.case_id, score: a.score, categorie: a.category, critique: !!a.critical, decision: decisions[a.case_id] ?? "" })));
+    log({ action: t("export des alertes (CSV)", "alerts export (CSV)"), target: "alertes", status: "info" });
+    toast({ tone: "success", title: t("Export prêt", "Export ready"), body: t("alertes.csv a été téléchargé.", "alertes.csv has been downloaded.") });
+    setMenu("");
+  };
 
   const groups = [...new Set(NAV.map((n) => n.group))];
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="logo"><span className="logo-mark"><ShieldCheck size={18} /></span>BankSynth AI</div>
-        <button className="input sm side-search" onClick={() => setPalette(true)} style={{ cursor: "pointer" }} aria-label="Recherche rapide">
-          <Search size={18} /><span style={{ flex: 1, textAlign: "left" }}>Rechercher</span><span className="kbd">Ctrl K</span>
-        </button>
-        <nav className="nav" aria-label="Navigation principale">
-          {groups.map((g) => (
-            <div key={g}>
-              <div className="nav-title">{g}</div>
-              {NAV.filter((n) => n.group === g).map((n) => (
-                <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? "active" : "")}>
-                  <n.icon size={20} strokeWidth={1.8} />{n.label}
-                  {n.count && <span className="count">{pending}</span>}
-                </NavLink>
-              ))}
+    <div className={`app ${side ? "" : "no-side"}`}>
+      <AnimatePresence initial={false}>
+        {side && (
+          <motion.aside className="sidebar" initial={{ x: -280, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -280, opacity: 0 }} transition={{ duration: 0.2, ease: "easeOut" }}>
+            <div className="row" style={{ justifyContent: "space-between", paddingRight: 4 }}>
+              <div className="logo"><span className="logo-mark"><ShieldCheck size={18} /></span>BankSynth AI</div>
+              <button className="btn ghost icon sm" onClick={toggleSide} aria-label={t("Masquer le menu", "Hide menu")} title="Ctrl B"><PanelLeftClose size={18} /></button>
             </div>
-          ))}
-        </nav>
-        <div className="side-card">
-          <h4>Résultats J2 en attente</h4>
-          <p className="muted t-sm">5 stratégies × 30 cas × 3 passages sur Ollama. Les chiffres s'afficheront dans Benchmark.</p>
-          <NavLink to="/benchmark" className="btn sm" style={{ marginTop: 12, width: "100%", textDecoration: "none" }}>Voir le protocole</NavLink>
-        </div>
-        <div className="user">
-          <Avatar name="Malek Khelil" tone="brand" />
-          <div style={{ minWidth: 0 }}><b>Malek K.</b><span>Analyste fraude</span></div>
-        </div>
-      </aside>
+            <button className="input sm side-search" onClick={() => setPalette(true)} style={{ cursor: "pointer" }} aria-label={t("Recherche rapide", "Quick search")}>
+              <Search size={18} /><span style={{ flex: 1, textAlign: "left" }}>{t("Rechercher", "Search")}</span><span className="kbd">Ctrl K</span>
+            </button>
+            <nav className="nav" aria-label={t("Navigation principale", "Main navigation")}>
+              {groups.map((g) => (
+                <div key={g}>
+                  <div className="nav-title">{g}</div>
+                  {NAV.filter((n) => n.group === g).map((n) => (
+                    <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? "active" : "")}>
+                      <n.icon size={20} strokeWidth={1.8} />{n.label}
+                      {n.count && <span className="count">{pending}</span>}
+                    </NavLink>
+                  ))}
+                </div>
+              ))}
+              <div className="side-card">
+                <h4>{t("Résultats J2 en cours", "J2 results in progress")}</h4>
+                <p className="muted t-sm">{t("5 stratégies × 30 cas × 3 passages sur Ollama. Les chiffres s'afficheront dans Benchmark.", "5 strategies × 30 cases × 3 runs on Ollama. Figures will appear in Benchmark.")}</p>
+                <NavLink to="/benchmark" className="btn sm" style={{ marginTop: 12, width: "100%", textDecoration: "none" }}>{t("Voir le protocole", "See the protocol")}</NavLink>
+              </div>
+            </nav>
+            <Menu open={menu === "me"} setOpen={(v) => setMenu(v ? "me" : "")} width={300}
+              button={
+                <button className="user" onClick={() => setMenu(menu === "me" ? "" : "me")} aria-label={t("Changer de membre", "Switch member")}>
+                  <Avatar name={me.name} tone="brand" />
+                  <div style={{ minWidth: 0, flex: 1, textAlign: "left" }}><b>{me.name}</b><span>{me.role[lang]}</span></div>
+                  <ChevronsUpDown size={16} color="var(--text-4)" />
+                </button>
+              }>
+              <div className="popover-head"><h3>{t("Équipe BankSynth", "BankSynth team")}</h3><span className="badge gray">{team.length}</span></div>
+              {team.map((m) => (
+                <button key={m.id} className="menu-item" onClick={() => { setMe(m.id); setMenu(""); toast({ tone: "info", title: t(`Connecté en tant que ${m.name}`, `Signed in as ${m.name}`), body: t("Vos actions seront signées à ce nom.", "Your actions will be signed with this name.") }); }}>
+                  <Avatar name={m.name} size="sm" tone={m.id === me.id ? "brand" : undefined} />
+                  <div style={{ flex: 1, textAlign: "left" }}><b>{m.name}</b><div className="t-xs muted">{m.id} · {m.role[lang]}</div></div>
+                  {m.id === me.id && <Check size={16} color="var(--brand)" />}
+                </button>
+              ))}
+              <button className="menu-item" onClick={() => { go("/parametres"); setMenu(""); }}><Settings size={16} />{t("Modifier mon nom", "Edit my name")}</button>
+            </Menu>
+          </motion.aside>
+        )}
+      </AnimatePresence>
 
       <div className="main">
         <header className="header">
+          {!side && <button className="btn ghost icon" onClick={toggleSide} aria-label={t("Afficher le menu", "Show menu")} title="Ctrl B"><PanelLeftOpen size={20} /></button>}
           <div className="crumbs"><Home size={18} /><ChevronRight size={16} /><span>{current?.group}</span><ChevronRight size={16} /><b>{current?.label}</b></div>
           <div className="spacer" />
-          {outage.detector || outage.llm ? <span className="badge error"><i className="dot" />Mode dégradé</span> : <span className="badge success"><i className="dot" />Tous les services opérationnels</span>}
-          <span className="badge warning" title="Les écrans utilisent des données d'exemple tant que l'API n'est pas branchée">Données d'exemple</span>
-          <div className="bell" ref={bellRef} style={{ position: "relative" }}>
-            <button className="btn ghost icon" aria-label="Notifications" onClick={() => setBell((b) => !b)}><Bell size={20} /></button>
-            <span className="pip" />
-            <AnimatePresence>
-              {bell && (
-                <motion.div className="popover" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
-                  <div className="popover-head"><h3>Notifications</h3><span className="badge brand">{notifications.filter((n) => n.unread).length} nouvelles</span></div>
-                  {notifications.map((n) => (
-                    <div className="notif" key={n.title}>
-                      {n.unread ? <span className="unread" /> : <span style={{ width: 8 }} />}
-                      <div><b style={{ fontSize: 14 }}>{n.title}</b><p className="muted t-sm">{n.body}</p><span className="t-xs muted">{n.when}</span></div>
-                    </div>
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-          <button className="btn ghost icon" onClick={toggleTheme} aria-label={theme === "dark" ? "Thème clair" : "Thème sombre"}>
+          {outage.detector || outage.llm
+            ? <span className="badge error"><i className="dot" />{t("Mode dégradé", "Degraded mode")}</span>
+            : <span className="badge success hide-sm"><i className="dot" />{t("Services opérationnels", "All systems operational")}</span>}
+          <span className="badge warning hide-sm" title={t("Données d'exemple tant que l'API n'est pas branchée", "Example data until the API is connected")}>{t("Données d'exemple", "Example data")}</span>
+
+          <button className="btn ghost sm" onClick={toggleLang} aria-label={t("Changer de langue", "Change language")}><Languages size={18} />{lang.toUpperCase()}</button>
+
+          <Menu open={menu === "tools"} setOpen={(v) => setMenu(v ? "tools" : "")} width={280}
+            button={<button className="btn ghost icon" aria-label={t("Outils", "Tools")} onClick={() => setMenu(menu === "tools" ? "" : "tools")}><Wrench size={20} /></button>}>
+            <div className="popover-head"><h3>{t("Outils", "Tools")}</h3></div>
+            <button className="menu-item" onClick={exportAlerts}><Download size={16} />{t("Exporter les alertes (CSV)", "Export alerts (CSV)")}</button>
+            <button className="menu-item" onClick={() => { setPalette(true); setMenu(""); }}><Search size={16} />{t("Recherche rapide", "Quick search")}<span className="kbd" style={{ marginLeft: "auto" }}>Ctrl K</span></button>
+            <button className="menu-item" onClick={() => { go("/ops"); setMenu(""); }}><Power size={16} />{t("Simuler une panne", "Simulate an outage")}</button>
+            <button className="menu-item" onClick={() => { go("/audit"); setMenu(""); }}><ScrollText size={16} />{t("Ouvrir le journal d'audit", "Open the audit log")}</button>
+            <button className="menu-item" onClick={() => { toggleTheme(); setMenu(""); }}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}{t("Changer de thème", "Switch theme")}</button>
+            <button className="menu-item" onClick={() => { setHelp(true); setMenu(""); }}><Keyboard size={16} />{t("Raccourcis clavier", "Keyboard shortcuts")}<span className="kbd" style={{ marginLeft: "auto" }}>?</span></button>
+          </Menu>
+
+          <Menu open={menu === "bell"} setOpen={(v) => setMenu(v ? "bell" : "")} width={380}
+            button={
+              <button className="btn ghost icon bell" aria-label={t(`Notifications, ${unread} non lues`, `Notifications, ${unread} unread`)} onClick={() => setMenu(menu === "bell" ? "" : "bell")}>
+                <Bell size={20} />{unread > 0 && <span className="bell-count">{unread}</span>}
+              </button>
+            }>
+            <div className="popover-head">
+              <h3>Notifications</h3>
+              <button className="btn ghost sm" onClick={readAll} disabled={!unread}>{t("Tout marquer comme lu", "Mark all as read")}</button>
+            </div>
+            <div style={{ maxHeight: 380, overflowY: "auto" }}>
+              {notices.length === 0 && <p className="muted t-sm" style={{ padding: 20 }}>{t("Aucune notification.", "No notifications.")}</p>}
+              {notices.map((n) => (
+                <button key={n.id} className="notif" onClick={() => { readOne(n.id); if (n.to) go(n.to); setMenu(""); }}>
+                  {n.unread ? <span className="unread" /> : <span style={{ width: 8 }} />}
+                  <div style={{ textAlign: "left" }}>
+                    <b style={{ fontSize: 14 }}>{lang === "en" && n.en ? n.en.title : n.title}</b>
+                    <p className="muted t-sm">{lang === "en" && n.en ? n.en.body : n.body}</p>
+                    <span className="t-xs muted">{n.when}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </Menu>
+
+          <button className="btn ghost icon" onClick={toggleTheme} aria-label={theme === "dark" ? t("Thème clair", "Light theme") : t("Thème sombre", "Dark theme")}>
             {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
           </button>
         </header>
@@ -122,8 +213,8 @@ export default function App() {
         {(outage.detector || outage.llm) && (
           <div className="banner" role="status">
             <TriangleAlert size={20} />
-            {outage.detector && "Détecteur indisponible : les règles de secours s'appliquent. "}
-            {outage.llm && "Assistant indisponible : les alertes s'affichent avec leur top-5 SHAP brut."}
+            {outage.detector && t("Détecteur indisponible : les règles de secours s'appliquent. ", "Detector unavailable: fallback rules apply. ")}
+            {outage.llm && t("Assistant indisponible : les alertes s'affichent avec leur top-5 SHAP brut.", "Assistant unavailable: alerts show their raw SHAP top-5.")}
           </div>
         )}
 
@@ -146,6 +237,21 @@ export default function App() {
       </div>
 
       <AnimatePresence>{palette && <CommandPalette nav={NAV} onClose={() => setPalette(false)} toggleTheme={toggleTheme} />}</AnimatePresence>
+      <AnimatePresence>
+        {help && (
+          <motion.div className="scrim" onClick={() => setHelp(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="palette" style={{ padding: 24 }} onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+              <h2 style={{ marginBottom: 16 }}>{t("Raccourcis clavier", "Keyboard shortcuts")}</h2>
+              <dl className="kv">
+                {[["Ctrl K", t("Recherche rapide", "Quick search")], ["Ctrl B", t("Afficher ou masquer le menu", "Show or hide the menu")], ["↑ ↓", t("Changer d'alerte", "Move between alerts")],
+                  ["Entrée", t("Expliquer l'alerte", "Explain the alert")], ["?", t("Cette aide", "This help")], [t("Échap", "Esc"), t("Fermer", "Close")]].map(([k, v]) => (
+                  <div key={k} style={{ display: "contents" }}><dt>{v}</dt><dd><span className="kbd">{k}</span></dd></div>
+                ))}
+              </dl>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <Toaster />
     </div>
   );

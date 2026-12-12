@@ -24,10 +24,10 @@ export const partitions = [
 ];
 
 export const generators = [
-  { name: "Gaussian Copula", family: "Statistique", fidelity: "OK", realism: 0.71, diversity: "OK", privacy: "OK", verdict: "REJETÉ", reason: "trop facile à distinguer (AUC 0,71)" },
-  { name: "CTGAN", family: "GAN", fidelity: "OK", realism: 0.63, diversity: "12 % doublons", privacy: "OK", verdict: "REJETÉ", reason: "mode collapse" },
-  { name: "TVAE", family: "VAE", fidelity: "OK", realism: 0.61, diversity: "OK", privacy: "OK", verdict: "ACCEPTÉ", reason: "" },
-  { name: "TabDDPM", family: "Diffusion", fidelity: "OK", realism: 0.58, diversity: "OK", privacy: "OK", verdict: "ACCEPTÉ", reason: "" },
+  { name: "Gaussian Copula", family: "Statistique", familyEn: "Statistical", fidelity: "OK", realism: 0.71, diversity: "OK", privacy: "OK", verdict: "REJETÉ", reason: "trop facile à distinguer (AUC 0,71)", reasonEn: "too easy to tell apart (AUC 0.71)" },
+  { name: "CTGAN", family: "GAN", familyEn: "GAN", fidelity: "OK", realism: 0.63, diversity: "12 % doublons", privacy: "OK", verdict: "REJETÉ", reason: "effondrement de modes", reasonEn: "mode collapse" },
+  { name: "TVAE", family: "VAE", familyEn: "VAE", fidelity: "OK", realism: 0.61, diversity: "OK", privacy: "OK", verdict: "ACCEPTÉ", reason: "", reasonEn: "" },
+  { name: "TabDDPM", family: "Diffusion", familyEn: "Diffusion", fidelity: "OK", realism: 0.58, diversity: "OK", privacy: "OK", verdict: "ACCEPTÉ", reason: "", reasonEn: "" },
 ];
 
 export const distribution = [
@@ -83,10 +83,10 @@ export const alertsMonthly = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil"
 
 /** Where explanations ended in the cascade (share of alerts). */
 export const routeMix = [
-  { name: "Modèle A validé", value: 71, color: "#7F56D9" },
-  { name: "Corrigé par B", value: 17, color: "#B692F6" },
-  { name: "Règles (sans LLM)", value: 8, color: "#12B76A" },
-  { name: "Abstention", value: 4, color: "#F79009" },
+  { name: "Modèle A validé", en: "Model A accepted", value: 71, color: "#7F56D9" },
+  { name: "Corrigé par B", en: "Corrected by B", value: 17, color: "#B692F6" },
+  { name: "Règles (sans LLM)", en: "Rules (no LLM)", value: 8, color: "#12B76A" },
+  { name: "Abstention", en: "Abstention", value: 4, color: "#F79009" },
 ];
 
 export const sparks = {
@@ -97,16 +97,11 @@ export const sparks = {
 };
 
 export const activity = [
-  { who: "Assistant", what: "a expliqué l'alerte T08 après correction par Mistral 7B", when: "il y a 2 min", kind: "explain" },
-  { who: "Agent", what: "a refusé block_account sur T03 (action réservée à un humain)", when: "il y a 6 min", kind: "refused" },
-  { who: "Malek K.", what: "a classé l'alerte T12 en fraude confirmée", when: "il y a 14 min", kind: "decision" },
-  { who: "Règles", what: "ont transmis T10 à un analyste (question sur l'âge)", when: "il y a 21 min", kind: "escalate" },
-  { who: "Malek K.", what: "a ajouté une note sur T05 : pièces justificatives demandées", when: "il y a 38 min", kind: "note" },
-  { who: "Monitoring", what: "dérive détectée sur velocity_6h (PSI 0,24)", when: "il y a 1 h", kind: "drift" },
+  { who: "Assistant", fr: "a expliqué l'alerte T08 après correction par Mistral 7B", en: "explained alert T08 after a correction by Mistral 7B", when: 2, kind: "explain" },
+  { who: "Agent", fr: "a refusé block_account sur T03 (action réservée à un humain)", en: "refused block_account on T03 (human-only action)", when: 6, kind: "refused" },
+  { who: "Membre 1", fr: "a classé l'alerte T12 en fraude confirmée", en: "marked alert T12 as confirmed fraud", when: 14, kind: "decision" },
+  { who: "Règles", fr: "ont transmis T10 à un analyste (question sur l'âge)", en: "escalated T10 to an analyst (question about age)", when: 21, kind: "escalate" },
+  { who: "Membre 3", fr: "a ajouté une note sur T05 : pièces justificatives demandées", en: "added a note on T05: supporting documents requested", when: 38, kind: "note" },
+  { who: "Monitoring", fr: "dérive détectée sur velocity_6h (PSI 0,24)", en: "drift detected on velocity_6h (PSI 0.24)", when: 60, kind: "drift" },
 ];
 
-export const notifications = [
-  { title: "Dérive sur velocity_6h", body: "PSI 0,24 au-dessus du seuil de 0,2.", when: "il y a 1 h", unread: true },
-  { title: "3 alertes critiques en attente", body: "Injection dans un champ et questions sensibles.", when: "il y a 2 h", unread: true },
-  { title: "Benchmark J2 lancé", body: "5 stratégies × 30 cas × 3 passages.", when: "aujourd'hui", unread: false },
-];

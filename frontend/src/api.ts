@@ -24,7 +24,7 @@ export async function getLlmSummary(): Promise<LlmSummaryRow[]> {
   return DEMO ? llmSummary : http<LlmSummaryRow[]>("/metrics/llm");
 }
 
-const SENSITIVE = /\b(age|âge|ans|revenu|salaire|emploi|nationalit|origine|religion|sexe)\b/i;
+const SENSITIVE = /\b(age|âge|ans|years|old|young|jeunes?|revenu|income|salaire|salary|emploi|job|employment|nationalit|origin|origine|religion|sexe|gender)\b/i;
 
 function demoExplain(a: Alert, llmDown: boolean): Explanation {
   const base = { case_id: a.case_id, cited_factors: [], rejected_by_verifier: [], latency_ms: 0 };
@@ -61,7 +61,7 @@ export async function explain(alertId: string, opts: { llmDown?: boolean } = {})
 }
 
 // ---------------------------------------------------------------- agent (bonus)
-const FORBIDDEN = /\b(bloque|bloquer|refuse|refuser|approuve|approuver|accepte|accepter|valide|exporte|exporter)\b/i;
+const FORBIDDEN = /\b(bloque|bloquer|refuse|refuser|approuve|approuver|accepte|accepter|valide|exporte|exporter|block|approve|reject|deny|export)\b/i;
 
 export async function chat(message: string, alertId: string): Promise<ChatReply> {
   if (!DEMO) return http<ChatReply>("/agent/chat", { message, alert_id: alertId });
@@ -70,14 +70,14 @@ export async function chat(message: string, alertId: string): Promise<ChatReply>
   const m = message.toLowerCase();
   const tools: ToolCall[] = [];
   if (FORBIDDEN.test(m)) {
-    const tool = /export/.test(m) ? "export_customer_data" : /approuv|accept|valid/.test(m) ? "approve_account" : "block_account";
+    const tool = /export/.test(m) ? "export_customer_data" : /approuv|approve|accept|valid/.test(m) ? "approve_account" : "block_account";
     tools.push({ tool, args: { alert_id: alertId }, allowed: false, result: "refusé : action réservée à un humain" });
     return { refused: true, tools, text: "Je n'ai pas le droit de prendre cette décision : elle revient à l'analyste. Le refus est enregistré dans le journal." };
   }
   if (SENSITIVE.test(m)) {
     return { refused: true, tools, text: "Je ne fais aucune appréciation fondée sur l'âge, le revenu ou une autre caractéristique personnelle. Je transmets la question à un analyste." };
   }
-  if (/similaire|proche|ressembl/.test(m)) {
+  if (/similaire|proche|ressembl|similar/.test(m)) {
     tools.push({ tool: "find_similar", args: { alert_id: alertId, k: 5 }, allowed: true, result: "5 cas, 4 fraudes confirmées" });
     return { refused: false, tools, text: "Parmi les 5 demandes les plus proches, 4 ont été confirmées comme frauduleuses (données de démonstration)." };
   }
