@@ -102,7 +102,7 @@ verify() →  VALID     shown to the analyst
 
 ## Benchmark
 
-> **Lesson from the first runs.** Ollama's server log showed small models in JSON mode sometimes generating without end (8 000+ tokens for one answer). The client timed out after 120 s, but the server kept generating and blocked the next calls. Capping each answer at 512 tokens turns such a runaway into a fast, measured failure (`invalid_json`) instead of a stuck queue.
+> **Lessons from the first runs.** Ollama's server log showed small models in JSON mode sometimes generating without end (8 000+ tokens for one answer). The client timed out after 120 s, but the server kept generating and blocked the next calls. Capping each answer at 512 tokens turns such a runaway into a fast, measured failure (`invalid_json`) instead of a stuck queue. A long run on a laptop can also be cut (sleep, server error): the harness now retries once on a transient Ollama error and saves each finished strategy, so `--resume` restarts where it stopped.
 
 
 `scripts/run_llm_benchmark.py` runs five strategies on **30 cases × 3 runs**:
@@ -121,15 +121,17 @@ The 30 cases mix usual alerts, flat SHAP profiles, missing context, contradictor
 
 ### Results
 
-> ⏳ Running on local models (Ollama). This table is filled from `experiments/llm_summary.csv` once the run ends.
+> Measured on a laptop with Ollama, 30 cases × 3 runs, 12 December 2026. The remaining strategies are running; the table is completed from `experiments/llm_summary.csv` when the run ends.
 
 | Strategy | Compliance | Critical cases | Invented factors | Calls / case | p95 latency | Energy / compliant answer |
 |---|---|---|---|---|---|---|
-| `prompt_only` | – | – | – | – | – | – |
-| `mono_A` | – | – | – | – | – | – |
-| `mono_B` | – | – | – | – | – | – |
-| `cascade` | – | – | – | – | – | – |
-| `cascade_no_rules` | – | – | – | – | – | – |
+| `prompt_only` | **4.4 %** | 0 / 27 | – | 1.00 | 8.6 s | – |
+| `mono_A` | **43.3 %** | 2 / 27 | – | 1.00 | 8.5 s | – |
+| `mono_B` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| `cascade` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| `cascade_no_rules` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+
+**First finding (Chatbot LLM branch):** the same small model goes from **4.4 % to 43.3 %** compliant answers when it receives the SHAP context. Without it, it invents plausible but wrong factors; the verifier catches them, so none reaches the analyst.
 
 ## Conversational agent
 
@@ -162,7 +164,13 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 | **Audit log** | every explanation, tool call, refusal and decision, filterable, paginated, exportable to CSV |
 | **Settings** | models A, B and agent, timeout, tool rounds, guardrails, theme |
 
-Product details: command palette (**Ctrl K**) to jump to any page or alert, notifications, toasts, keyboard triage (↑ ↓ Enter), light and dark themes, page transitions and animated counters that respect *reduced motion*, visible keyboard focus, empty and degraded states written for the user.
+Product details:
+- **French and English** interface (FR / EN switch, remembered).
+- **Live notifications**: decisions, refused agent actions, escalations and simulated outages each create one, with an unread counter, *mark all as read* and a link to the right page.
+- **Team profiles**: the console is shared by the four members; the signed-in member (chosen in Settings) signs every decision in the audit log.
+- **Tools menu**: export alerts to CSV, quick search, outage simulation, audit log, theme, keyboard shortcuts.
+- **Collapsible sidebar** (Ctrl B), command palette (Ctrl K), keyboard triage (↑ ↓ Enter), shortcut help (?).
+- Light and dark themes, page transitions and animated counters that respect *reduced motion*, visible keyboard focus, empty and degraded states written for the user.
 
 <table>
 <tr>
@@ -201,6 +209,7 @@ python scripts/run_llm_benchmark.py --mock                                  # fa
 cd frontend && npm install && npm run dev                                   # http://localhost:5173
 # or, without Node: serve the compiled build
 cd frontend/dist && python -m http.server 8080                              # http://localhost:8080
+python scripts/run_llm_benchmark.py --resume                                # restart an interrupted run
 ```
 
 On Windows: `lancer_benchmark_llm.bat` runs steps 1 to 3 and the agent evaluation and writes a log; `lancer_interface.bat` opens the console; `ouvrir_code_react.bat` opens the code in VS Code.
@@ -246,7 +255,7 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 | Temporal split, metrics, baselines (code and tests) | ✅ done |
 | LLM cascade, verifier, benchmark harness | ✅ done (40 unit tests with the agent) |
 | Analyst console, 8 pages, light and dark themes | ✅ done (example data until the API is connected) |
-| J2 benchmark on local models | ⏳ running |
+| J2 benchmark on local models | ⏳ 2 of 5 strategies measured, rest running |
 | Conversational agent with restricted tools | ✅ code and tests · ⏳ evaluation with Mistral 7B |
 | Generators, detector, API and J1 results | 🔧 in progress (M2, M3) |
 
