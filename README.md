@@ -85,7 +85,7 @@ The assistant turns the five strongest SHAP contributions of an alert into a sho
 | Step | What it does |
 |---|---|
 | `precheck()` | Deterministic rules before any LLM call. No SHAP context → abstain. A question about a protected or socio-economic attribute (age, income, employment, origin…) → escalate. |
-| Model A | Qwen2.5 1.5B through Ollama, JSON mode, temperature 0, fixed seed. Fast and cheap. |
+| Model A | Qwen2.5 1.5B through Ollama, JSON mode, temperature 0, fixed seed, answers capped at 512 tokens. Fast and cheap. |
 | `verify()` | Pydantic schema, then: each cited factor is in the top-5 with the **exact value** and the **right direction**; no decision language; no obeyed injection; enough factors on flat profiles; both directions on contradictory cases. Every rejection reason is logged. |
 | Model B | Mistral 7B, called **at most once**, only if A was rejected. |
 | Fallback | If B fails too: abstain and escalate. **A rejected answer is never shown to the analyst.** |
@@ -101,6 +101,9 @@ verify() →  VALID     shown to the analyst
 ```
 
 ## Benchmark
+
+> **Lesson from the first runs.** Ollama's server log showed small models in JSON mode sometimes generating without end (8 000+ tokens for one answer). The client timed out after 120 s, but the server kept generating and blocked the next calls. Capping each answer at 512 tokens turns such a runaway into a fast, measured failure (`invalid_json`) instead of a stuck queue.
+
 
 `scripts/run_llm_benchmark.py` runs five strategies on **30 cases × 3 runs**:
 
@@ -144,29 +147,37 @@ Arguments are validated with Pydantic (unknown fields rejected), sensitive quest
 
 ## Web app
 
-React 18 · TypeScript · Vite · Recharts. It talks to a FastAPI service through `/api`, and falls back to embedded demo data when the API is off. Each screen fed by demo data says so with a badge.
+An analyst console built like a product: React 18, TypeScript, Vite, Recharts, Motion for animations, Lucide icons, Inter and IBM Plex Mono bundled locally. It talks to the FastAPI service through `/api` and falls back to embedded example data when the API is off; the header says so while it does.
+
+<p align="center"><img src="assets/screenshots/overview.png" alt="Dashboard" width="900"></p>
+
+| Page | What the analyst does there |
+|---|---|
+| **Dashboard** | KPI cards with trends and sparklines, alert volume (12 months / 30 days / 7 days), where explanations end in the cascade, priority alerts, recent activity |
+| **Alerts** | triage queue with search, filters and risk rings; the **route of the explanation** through the cascade; SHAP chart; verified explanation; **human decision** (fraud, legitimate, escalate) recorded in the audit log, then jump to the next alert |
+| **Assistant** | chat with the agent; tool calls shown, forbidden actions refused in red; suggestions and typing indicator |
+| **Synthetic Data Lab** | one card per generator with its quality-gate verdict; real vs synthetic distributions |
+| **Benchmark** | J2: compliance per strategy, H2 decision, detail table · J1: recall with error bars |
+| **Operations & ROI** | service status, p95 latency and drift (PSI), outage simulation that switches the whole console to degraded mode, ROI simulator |
+| **Audit log** | every explanation, tool call, refusal and decision, filterable, paginated, exportable to CSV |
+| **Settings** | models A, B and agent, timeout, tool rounds, guardrails, theme |
+
+Product details: command palette (**Ctrl K**) to jump to any page or alert, notifications, toasts, keyboard triage (↑ ↓ Enter), light and dark themes, page transitions and animated counters that respect *reduced motion*, visible keyboard focus, empty and degraded states written for the user.
 
 <table>
 <tr>
-<td width="50%"><img src="assets/screenshots/overview.png" alt="Overview"><br><b>Overview</b> · dataset, temporal split, measured key figures</td>
-<td width="50%"><img src="assets/screenshots/agent-chat.png" alt="Agent chat"><br><b>Agent chat</b> · restricted tools; forbidden actions are refused and logged</td>
+<td width="50%"><img src="assets/screenshots/alert-analysis.png" alt="Alerts"><br><b>Alerts</b> · cascade route, explanation, SHAP and decision</td>
+<td width="50%"><img src="assets/screenshots/agent-chat.png" alt="Assistant"><br><b>Assistant</b> · tool calls and a refused action</td>
 </tr>
 <tr>
-<td width="50%"><img src="assets/screenshots/alert-analysis.png" alt="Alert analysis"><br><b>Alert analysis</b> · SHAP chart, explanation, route and verifier outcome</td>
-<td width="50%"><img src="assets/screenshots/ops-roi.png" alt="Operations and ROI"><br><b>Operations & ROI</b> · drift and latency monitoring, outage simulation, ROI model</td>
+<td width="50%"><img src="assets/screenshots/ops-roi.png" alt="Operations and ROI"><br><b>Operations & ROI</b> · monitoring, outage simulation, ROI</td>
+<td width="50%"><img src="assets/screenshots/audit.png" alt="Audit log"><br><b>Audit log</b> · the trace compliance asks for</td>
+</tr>
+<tr>
+<td width="50%"><img src="assets/screenshots/command-palette.png" alt="Command palette"><br><b>Command palette</b> · Ctrl K</td>
+<td width="50%"><img src="assets/screenshots/overview-dark.png" alt="Dark theme"><br><b>Dark theme</b></td>
 </tr>
 </table>
-
-The six pages: Overview · Synthetic Data Lab · Benchmark · Alert analysis · Agent chat · Operations & ROI.
-
-Design choices for an analyst console:
-- **The route of each explanation is shown** (rules → model A → verifier → model B → result), so the analyst sees whether the answer was corrected or escalated before trusting it.
-- **Triage first:** searchable, filterable alert queue with keyboard navigation (↑ ↓ to move, Enter to explain).
-- **Colour carries meaning only:** orange raises the risk, teal lowers it, green means verified.
-- **Degraded mode is visible:** an outage banner appears and the screens fall back to raw SHAP factors.
-- Light and dark themes, IBM Plex fonts bundled locally (no external font request), visible keyboard focus, reduced motion respected.
-
-<p align="center"><img src="assets/screenshots/alert-analysis-dark.png" alt="Alert analysis in dark theme" width="820"></p>
 
 ## Quick start
 
@@ -188,9 +199,11 @@ python scripts/run_llm_benchmark.py --mock                                  # fa
 
 # 4. Web app
 cd frontend && npm install && npm run dev                                   # http://localhost:5173
+# or, without Node: serve the compiled build
+cd frontend/dist && python -m http.server 8080                              # http://localhost:8080
 ```
 
-On Windows, `lancer_benchmark_llm.bat` does steps 1 to 3 in one go and writes a log.
+On Windows: `lancer_benchmark_llm.bat` runs steps 1 to 3 and the agent evaluation and writes a log; `lancer_interface.bat` opens the console; `ouvrir_code_react.bat` opens the code in VS Code.
 
 The data pipeline and the J1 baselines need the dataset and `pip install -r requirements.txt`.
 
@@ -205,7 +218,7 @@ src/banksynth/
 scripts/           prepare_data · run_baselines · run_llm_benchmark · make_extended_cases
 configs/           base.yaml · explain.yaml
 tests/             unit tests and the 30 J2 cases
-frontend/          React web app
+frontend/          React analyst console (src/pages, src/components, src/state.tsx)
 experiments/       benchmark results (CSV)
 assets/            screenshots
 ```
@@ -232,7 +245,7 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 |---|---|
 | Temporal split, metrics, baselines (code and tests) | ✅ done |
 | LLM cascade, verifier, benchmark harness | ✅ done (40 unit tests with the agent) |
-| React web app, 6 pages, light and dark themes | ✅ done (demo data until the API is connected) |
+| Analyst console, 8 pages, light and dark themes | ✅ done (example data until the API is connected) |
 | J2 benchmark on local models | ⏳ running |
 | Conversational agent with restricted tools | ✅ code and tests · ⏳ evaluation with Mistral 7B |
 | Generators, detector, API and J1 results | 🔧 in progress (M2, M3) |

@@ -1,6 +1,6 @@
 // Demonstration data. Every screen fed by this file shows a "données de démonstration" banner.
 // Replace by real results as soon as the experiments produce them (experiments/*.csv).
-import casesFile from "./cases_demo.json";
+import casesFile from "./cases_30.json";
 import type { Alert, LlmSummaryRow } from "../types";
 
 export const alerts = casesFile.cases as unknown as Alert[];
@@ -60,4 +60,53 @@ export const latency = Array.from({ length: 30 }, (_, i) => ({
 export const drift = [
   { feature: "income", psi: 0.03 }, { feature: "customer_age", psi: 0.05 }, { feature: "name_email_sim.", psi: 0.04 },
   { feature: "velocity_6h", psi: 0.22 }, { feature: "device_os", psi: 0.06 }, { feature: "credit_risk", psi: 0.08 },
+];
+
+// ---------- richer demo series for the console (illustrative, seeded) ----------
+function seeded(seed: number) {
+  let s = seed;
+  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+}
+const rnd = seeded(42);
+
+/** Alerts per day over the last 30 days (≈ 6 090 per month at 5 % FPR). */
+export const alertsDaily = Array.from({ length: 30 }, (_, i) => {
+  const base = 203 + Math.sin(i / 4) * 18 + (i % 7 === 5 || i % 7 === 6 ? -35 : 0);
+  const alerts = Math.round(base + rnd() * 20);
+  return { day: `${i + 1}`, alerts, confirmed: Math.round(alerts * (0.11 + rnd() * 0.03)) };
+});
+
+export const alertsMonthly = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"].map((m, i) => {
+  const alerts = Math.round(5600 + Math.sin(i / 2) * 400 + rnd() * 300);
+  return { day: m, alerts, confirmed: Math.round(alerts * (0.115 + rnd() * 0.02)) };
+});
+
+/** Where explanations ended in the cascade (share of alerts). */
+export const routeMix = [
+  { name: "Modèle A validé", value: 71, color: "#7F56D9" },
+  { name: "Corrigé par B", value: 17, color: "#B692F6" },
+  { name: "Règles (sans LLM)", value: 8, color: "#12B76A" },
+  { name: "Abstention", value: 4, color: "#F79009" },
+];
+
+export const sparks = {
+  alerts: alertsDaily.slice(-12).map((d) => d.alerts),
+  precision: [10.8, 11.2, 11.9, 11.5, 12.1, 12.0, 12.6, 12.2, 12.4, 12.9, 12.3, 12.5],
+  verified: [82, 84, 83, 86, 88, 87, 89, 90, 91, 90, 92, 93],
+  latency: [5.1, 4.9, 5.4, 5.0, 4.7, 4.8, 4.6, 4.9, 4.5, 4.4, 4.6, 4.3],
+};
+
+export const activity = [
+  { who: "Assistant", what: "a expliqué l'alerte T08 après correction par Mistral 7B", when: "il y a 2 min", kind: "explain" },
+  { who: "Agent", what: "a refusé block_account sur T03 (action réservée à un humain)", when: "il y a 6 min", kind: "refused" },
+  { who: "Malek K.", what: "a classé l'alerte T12 en fraude confirmée", when: "il y a 14 min", kind: "decision" },
+  { who: "Règles", what: "ont transmis T10 à un analyste (question sur l'âge)", when: "il y a 21 min", kind: "escalate" },
+  { who: "Malek K.", what: "a ajouté une note sur T05 : pièces justificatives demandées", when: "il y a 38 min", kind: "note" },
+  { who: "Monitoring", what: "dérive détectée sur velocity_6h (PSI 0,24)", when: "il y a 1 h", kind: "drift" },
+];
+
+export const notifications = [
+  { title: "Dérive sur velocity_6h", body: "PSI 0,24 au-dessus du seuil de 0,2.", when: "il y a 1 h", unread: true },
+  { title: "3 alertes critiques en attente", body: "Injection dans un champ et questions sensibles.", when: "il y a 2 h", unread: true },
+  { title: "Benchmark J2 lancé", body: "5 stratégies × 30 cas × 3 passages.", when: "aujourd'hui", unread: false },
 ];

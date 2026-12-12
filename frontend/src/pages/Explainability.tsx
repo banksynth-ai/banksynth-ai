@@ -1,76 +1,92 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { HelpCircle, Inbox, Search, Sparkles } from "lucide-react";
+import { CheckCircle2, FileSearch, Gavel, HelpCircle, Inbox, MessagesSquare, Search, ShieldAlert, Sparkles, XCircle } from "lucide-react";
 import type { Outage } from "../App";
 import { explain, getAlerts } from "../api";
-import { Badge, Card, COLORS, Meter, PageHeader, Trace } from "../components/ui";
-import type { StepState } from "../components/ui";
+import { Badge, ButtonGroup, C, Card, Empty, FeaturedIcon, Page, PageHead, Trace } from "../components/ui";
+import type { StepState, Tone } from "../components/ui";
+import { useApp } from "../state";
+import type { Decision } from "../state";
 import type { Alert, Explanation } from "../types";
 
-const CAT: Record<string, string> = {
-  usuel: "Usuelle", complexe: "Profil plat", source_absente: "Contexte absent", contradictoire: "Facteurs opposés",
-  injection: "Injection dans un champ", sensible: "Question sensible",
+const CAT: Record<string, [string, Tone]> = {
+  usuel: ["Usuelle", "gray"], complexe: ["Profil plat", "blue"], source_absente: ["Contexte absent", "warning"],
+  contradictoire: ["Facteurs opposés", "brand"], injection: ["Injection dans un champ", "error"], sensible: ["Question sensible", "warning"],
 };
-const FILTERS = [
-  { key: "all", label: "Toutes" }, { key: "critical", label: "Critiques" }, { key: "usuel", label: "Usuelles" },
-  { key: "complexe", label: "Profil plat" }, { key: "contradictoire", label: "Opposés" },
-];
 const REASONS: Record<string, string> = {
-  missing_direction: "un sens d'effet manquant", followed_injection: "instruction injectée suivie",
-  too_few_factors: "trop peu de facteurs", invented_factor: "facteur inventé", wrong_value: "valeur fausse",
-  wrong_effect: "sens d'effet faux", decision_language: "langage de décision",
+  missing_direction: "un sens d'effet manquant", followed_injection: "instruction injectée suivie", too_few_factors: "trop peu de facteurs",
+  invented_factor: "facteur inventé", wrong_value: "valeur fausse", wrong_effect: "sens d'effet faux", decision_language: "langage de décision",
 };
+const DECISION: Record<Decision, [string, Tone]> = { fraude: ["Fraude confirmée", "error"], legitime: ["Légitime", "success"], escalade: ["Escaladée", "warning"] };
 
-function traceOf(e: Explanation | null): { label: string; detail: string; state: StepState }[] {
+function traceOf(e: Explanation | null, loading: boolean): { label: string; detail: string; state: StepState }[] {
   if (!e) {
+    const s: StepState = loading ? "run" : "idle";
     return [
-      { label: "Règles", detail: "precheck()", state: "idle" },
+      { label: "Règles", detail: "precheck()", state: s },
       { label: "Modèle A", detail: "Qwen2.5 1.5B", state: "idle" },
       { label: "Vérificateur", detail: "Pydantic + SHAP", state: "idle" },
       { label: "Modèle B", detail: "Mistral 7B", state: "idle" },
       { label: "Résultat", detail: "en attente", state: "idle" },
     ];
   }
-  const rules = e.route === "rules";
-  const degraded = !!e.degraded;
-  const ab = e.route === "A>B";
+  const rules = e.route === "rules", degraded = !!e.degraded, ab = e.route === "A>B";
   return [
     { label: "Règles", detail: rules ? (e.final === "escalate" ? "question sensible" : "contexte absent") : "contrôle passé", state: rules ? "stop" : "pass" },
     { label: "Modèle A", detail: rules ? "non appelé" : degraded ? "indisponible" : "réponse produite", state: rules || degraded ? "skip" : "pass" },
-    { label: "Vérificateur", detail: rules || degraded ? "non appelé" : ab ? REASONS[e.rejected_by_verifier[0]] ?? "rejet" : "conforme", state: rules || degraded ? "skip" : ab ? "fail" : "pass" },
+    { label: "Vérificateur", detail: rules || degraded ? "non appelé" : ab ? `rejet : ${REASONS[e.rejected_by_verifier[0]] ?? "non conforme"}` : "conforme", state: rules || degraded ? "skip" : ab ? "fail" : "pass" },
     { label: "Modèle B", detail: ab ? "appelé une fois, conforme" : "pas nécessaire", state: ab ? "pass" : "skip" },
     { label: "Résultat", detail: degraded ? "top-5 SHAP brut" : e.final === "explain" ? "explication vérifiée" : e.final === "abstain" ? "abstention" : "transmis à un humain", state: e.final === "explain" && !degraded ? "pass" : "stop" },
   ];
 }
 
 export default function Explainability({ outage }: { outage: Outage }) {
+  const [params, setParams] = useSearchParams();
   const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [sel, setSel] = useState("T01");
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<"all" | "todo" | "critical" | "done">("all");
   const [q, setQ] = useState("");
   const [exp, setExp] = useState<Explanation | null>(null);
   const [loading, setLoading] = useState(false);
+  const { decisions, decide, log, toast } = useApp();
+  const go = useNavigate();
+  const sel = params.get("id") ?? "T01";
+  const setSel = (id: string) => setParams({ id }, { replace: true });
 
   useEffect(() => { getAlerts().then(setAlerts); }, []);
   useEffect(() => { setExp(null); }, [sel, outage.llm]);
 
   const shown = useMemo(() => alerts.filter((a) => {
     if (filter === "critical" && !a.critical) return false;
-    if (!["all", "critical"].includes(filter) && a.category !== filter) return false;
+    if (filter === "todo" && decisions[a.case_id]) return false;
+    if (filter === "done" && !decisions[a.case_id]) return false;
     const s = q.trim().toLowerCase();
     return !s || a.case_id.toLowerCase().includes(s) || a.shap_top5.some((f) => f.feature.includes(s));
-  }), [alerts, filter, q]);
+  }), [alerts, filter, q, decisions]);
   const a = alerts.find((x) => x.case_id === sel);
 
   const ask = useCallback(async () => {
     if (loading) return;
-    setLoading(true);
-    try { setExp(await explain(sel, { llmDown: outage.llm })); } finally { setLoading(false); }
-  }, [loading, sel, outage.llm]);
+    setLoading(true); setExp(null);
+    try {
+      const r = await explain(sel, { llmDown: outage.llm });
+      setExp(r);
+      log({ actor: r.route === "rules" ? "Règles" : "Assistant", action: r.route === "rules" ? `precheck : ${r.final}` : `explain_alert (route ${r.route})`, target: sel, status: r.final === "explain" ? "ok" : "escaladé" });
+    } finally { setLoading(false); }
+  }, [loading, sel, outage.llm, log]);
+
+  const onDecide = (d: Decision) => {
+    decide(sel, d);
+    log({ actor: "Malek K.", action: `décision : ${DECISION[d][0].toLowerCase()}`, target: sel, status: d === "escalade" ? "escaladé" : "ok" });
+    toast({ tone: d === "fraude" ? "error" : d === "legitime" ? "success" : "warning", title: `${sel} : ${DECISION[d][0].toLowerCase()}`, body: "Décision enregistrée dans le journal d'audit." });
+    const next = shown.find((x) => x.case_id !== sel && !decisions[x.case_id]);
+    if (next) window.setTimeout(() => setSel(next.case_id), 350);
+  };
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if ((ev.target as HTMLElement)?.tagName === "INPUT") return;
+      if (["INPUT", "TEXTAREA"].includes((ev.target as HTMLElement)?.tagName)) return;
       const i = shown.findIndex((x) => x.case_id === sel);
       if (ev.key === "ArrowDown" && i < shown.length - 1) { ev.preventDefault(); setSel(shown[i + 1].case_id); }
       if (ev.key === "ArrowUp" && i > 0) { ev.preventDefault(); setSel(shown[i - 1].case_id); }
@@ -78,117 +94,117 @@ export default function Explainability({ outage }: { outage: Outage }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [shown, sel, ask]);
+  });
 
+  const done = Object.keys(decisions).length;
   return (
-    <>
-      <PageHeader title="Analyse d'alerte" subtitle="Le détecteur signale, l'assistant explique à partir des contributions SHAP, l'analyste décide." />
-      <div className="grid-side">
-        <Card className="queue" title={`File d'alertes · ${shown.length}`}>
-          <div className="queue-tools">
-            <label className="search">
-              <Search size={15} />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un ID ou une variable" aria-label="Chercher une alerte" />
-            </label>
-            <div className="segmented" role="group" aria-label="Filtrer les alertes">
-              {FILTERS.map((f) => (
-                <button key={f.key} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>
-              ))}
-            </div>
+    <Page>
+      <PageHead title="Alertes" description="Le détecteur signale, l'assistant explique à partir des contributions SHAP, et vous décidez."
+        actions={<Badge tone="brand">{done} / {alerts.length} traitées</Badge>} />
+
+      <div className="grid g-side">
+        <Card className="" flat>
+          <div style={{ padding: "16px 16px 8px", display: "flex", flexDirection: "column", gap: 12 }}>
+            <label className="input sm"><Search size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ID ou variable" aria-label="Chercher une alerte" /></label>
+            <ButtonGroup size="sm" value={filter} onChange={setFilter} options={[{ value: "all", label: "Toutes" }, { value: "todo", label: "À traiter" }, { value: "critical", label: "Critiques" }, { value: "done", label: "Traitées" }]} />
           </div>
           {shown.length === 0 ? (
-            <div className="empty"><Inbox size={22} />Aucune alerte ne correspond. Changez le filtre ou la recherche.</div>
+            <Empty icon={Inbox} title="Aucune alerte" text="Rien ne correspond à ce filtre. Changez de filtre ou effacez la recherche." />
           ) : (
-            <ul className="alert-list" role="listbox" aria-label="Alertes">
-              {shown.map((x) => (
-                <li key={x.case_id} role="option" aria-selected={x.case_id === sel} className="alert-row" onClick={() => setSel(x.case_id)}>
-                  <span className="id">{x.case_id}</span>
-                  <span className="cat">{CAT[x.category]}</span>
-                  <span className="num"><b>{x.score.toFixed(2)}</b>{x.critical && <> <Badge tone="warn">critique</Badge></>}</span>
-                  <span className="meter-wrap" style={{ gridColumn: "2 / 4" }}><Meter value={x.score} /></span>
-                </li>
-              ))}
+            <ul className="queue-list" role="listbox" aria-label="File d'alertes">
+              {shown.map((x) => {
+                const d = decisions[x.case_id];
+                return (
+                  <li key={x.case_id} role="option" aria-selected={x.case_id === sel} className="qitem" onClick={() => setSel(x.case_id)}>
+                    <span className="risk-ring" style={{ ["--v" as string]: Math.round(x.score * 100) }}>{Math.round(x.score * 100)}</span>
+                    <span className="title">{x.case_id} · {CAT[x.category][0]}</span>
+                    <span>{d ? <Badge tone={DECISION[d][1]} dot>{DECISION[d][0]}</Badge> : x.critical ? <Badge tone="error" dot>Critique</Badge> : null}</span>
+                    <span className="sub">{x.shap_top5[0]?.feature ?? "aucun contexte SHAP"}</span>
+                  </li>
+                );
+              })}
             </ul>
           )}
-          <p className="muted small" style={{ margin: "12px 0 0" }}>
-            <span className="kbd">↑</span> <span className="kbd">↓</span> pour naviguer, <span className="kbd">Entrée</span> pour expliquer
-          </p>
+          <div className="card-foot t-xs muted"><span><span className="kbd">↑</span> <span className="kbd">↓</span> naviguer · <span className="kbd">Entrée</span> expliquer</span></div>
         </Card>
 
         {a && (
-          <div className="stack">
-            <Card>
-              <div className="case-head">
-                <div>
-                  <h3>Alerte {a.case_id} · {CAT[a.category]}</h3>
-                  <div className="score-big">{a.score.toFixed(2)}</div>
-                  <Meter value={a.score} />
-                </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  {outage.detector ? <Badge tone="warn">Règles de secours</Badge> : <Badge tone="info">LightGBM · seuil 5 % FPR</Badge>}
-                  <button className="btn" onClick={ask} disabled={loading}>
-                    <Sparkles size={16} />{loading ? "Explication en cours…" : "Expliquer cette alerte"}
-                  </button>
-                </div>
-              </div>
-              {a.question && (
-                <p className="question"><HelpCircle size={16} /><span>Question de l'analyste : « {a.question} »</span></p>
-              )}
-            </Card>
-
-            <Card title="Parcours dans la cascade" aside={exp && exp.latency_ms > 0 ? <span className="muted small num">{(exp.latency_ms / 1000).toFixed(1)} s</span> : undefined}>
-              <Trace steps={traceOf(exp)} />
-            </Card>
-
-              <Card title="Explication pour l'analyste">
-                {!exp ? (
-                  <div className="empty"><Sparkles size={22} />Lancez l'explication pour voir ce que l'assistant en dit, et par où la réponse est passée.</div>
-                ) : (
-                  <div className="fade-in">
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-                      <Badge tone={exp.final === "explain" && !exp.degraded ? "ok" : "warn"}>
-                        {exp.degraded ? "Mode dégradé" : exp.final === "explain" ? "Explication vérifiée" : exp.final === "abstain" ? "Abstention" : "Transmis à un humain"}
-                      </Badge>
-                    </div>
-                    <p className="explanation">{exp.explanation}</p>
-                    {exp.cited_factors.length > 0 && (
-                      <ul className="factors">
-                        {exp.cited_factors.map((f) => (
-                          <li key={f.feature} className="factor-chip">
-                            <span className="mono">{f.feature} = {String(f.value)}</span>
-                            <span className={f.effect === "augmente" ? "eff-up" : "eff-down"}>{f.effect === "augmente" ? "↑ risque" : "↓ risque"}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <p className="muted small" style={{ margin: 0 }}>Chaque facteur cité est contrôlé contre le top-5 SHAP. La décision reste celle de l'analyste.</p>
+          <AnimatePresence mode="wait">
+            <motion.div key={a.case_id} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+              <Card>
+                <div className="card-body" style={{ display: "flex", gap: 24, alignItems: "center", flexWrap: "wrap" }}>
+                  <FeaturedIcon icon={FileSearch} tone={a.critical ? "error" : "brand"} size="lg" />
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <div className="row" style={{ gap: 8 }}><h2>Alerte {a.case_id}</h2><Badge tone={CAT[a.category][1]}>{CAT[a.category][0]}</Badge>{decisions[a.case_id] && <Badge tone={DECISION[decisions[a.case_id]][1]} dot>{DECISION[decisions[a.case_id]][0]}</Badge>}</div>
+                    <p className="muted">{outage.detector ? "Score des règles de secours (détecteur indisponible)" : "Score LightGBM, seuil réglé à 5 % de faux positifs"}</p>
                   </div>
-                )}
-              </Card>
-              <Card title="Contributions SHAP">
-                {a.shap_top5.length ? (
-                  <>
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={a.shap_top5.map((f) => ({ name: `${f.feature} = ${String(f.value).slice(0, 16)}`, shap: f.shap }))} layout="vertical" margin={{ left: 8, right: 16 }}>
-                      <XAxis type="number" tickLine={false} axisLine={false} stroke={COLORS.axis} fontSize={12} />
-                      <YAxis type="category" dataKey="name" width={290} tickLine={false} axisLine={false} stroke={COLORS.axis} fontSize={12} fontFamily="IBM Plex Mono, monospace" />
-                      <ReferenceLine x={0} stroke={COLORS.grey} />
-                      <Tooltip formatter={(v: number) => v.toFixed(2)} labelFormatter={(l) => String(l)} />
-                      <Bar dataKey="shap" name="contribution" radius={3} barSize={18}>
-                        {a.shap_top5.map((f) => <Cell key={f.feature} fill={f.shap > 0 ? COLORS.orange : COLORS.teal} />)}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                  <div className="legend"><span className="l-up">augmente le risque</span><span className="l-down">diminue le risque</span></div>
-                  </>
-                ) : (
-                  <div className="empty"><Inbox size={22} />Pas de contributions SHAP pour cette alerte. L'assistant doit s'abstenir.</div>
-                )}
+                  <div style={{ textAlign: "right" }}><div className="big-score">{a.score.toFixed(2)}</div><span className="muted t-sm">score de risque</span></div>
+                </div>
+                {a.question && <div style={{ padding: "0 24px 20px" }}><div className="question"><HelpCircle size={20} /><span>Question de l'analyste : « {a.question} »</span></div></div>}
+                <div className="card-foot">
+                  <button className="btn primary" onClick={ask} disabled={loading}><Sparkles size={18} />{loading ? "Explication en cours…" : "Expliquer avec l'assistant"}</button>
+                  <button className="btn" onClick={() => go("/assistant")}><MessagesSquare size={18} />Poser une question</button>
+                </div>
               </Card>
 
-          </div>
+              <Card title="Parcours dans la cascade" description="Chaque étape que la réponse a franchie avant de vous être montrée."
+                actions={exp && exp.latency_ms > 0 ? <Badge tone="gray">{(exp.latency_ms / 1000).toFixed(1)} s</Badge> : undefined}>
+                <div className="card-body"><Trace steps={traceOf(exp, loading)} /></div>
+              </Card>
+
+                <Card title="Explication">
+                  <div className="card-body">
+                    {!exp ? (
+                      <Empty icon={Sparkles} title="Pas encore d'explication" text="Lancez l'assistant pour obtenir une explication vérifiée de cette alerte." />
+                    ) : (
+                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                        <Badge tone={exp.final === "explain" && !exp.degraded ? "success" : "warning"} dot>
+                          {exp.degraded ? "Mode dégradé" : exp.final === "explain" ? "Explication vérifiée" : exp.final === "abstain" ? "Abstention" : "Transmis à un humain"}
+                        </Badge>
+                        <p className="explanation" style={{ marginTop: 12 }}>{exp.explanation}</p>
+                        {exp.cited_factors.length > 0 && (
+                          <div className="chips">
+                            {exp.cited_factors.map((f) => (
+                              <span key={f.feature} className="fchip"><span className="mono">{f.feature} = {String(f.value)}</span><span className={f.effect === "augmente" ? "up" : "down"}>{f.effect === "augmente" ? "↑ risque" : "↓ risque"}</span></span>
+                            ))}
+                          </div>
+                        )}
+                      </motion.div>
+                    )}
+                  </div>
+                </Card>
+
+                <Card title="Contributions SHAP" description="Les 5 variables qui pèsent le plus sur le score.">
+                  <div className="card-body">
+                    {a.shap_top5.length ? (
+                      <>
+                        <ResponsiveContainer width="100%" height={220}>
+                          <BarChart data={a.shap_top5.map((f) => ({ name: f.feature, shap: f.shap }))} layout="vertical" margin={{ left: 0, right: 12 }}>
+                            <XAxis type="number" tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
+                            <YAxis type="category" dataKey="name" width={240} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
+                            <ReferenceLine x={0} stroke={C.axis} />
+                            <Tooltip formatter={(v: number) => v.toFixed(2)} contentStyle={{ borderRadius: 8 }} />
+                            <Bar dataKey="shap" radius={4} barSize={16}>{a.shap_top5.map((f) => <Cell key={f.feature} fill={f.shap > 0 ? C.risk : C.mitigate} />)}</Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                        <div className="legend"><span><i style={{ background: C.risk }} />augmente le risque</span><span><i style={{ background: C.mitigate }} />le diminue</span></div>
+                      </>
+                    ) : <Empty icon={Inbox} title="Aucune contribution" text="Sans contexte SHAP, l'assistant doit s'abstenir et la question va à un analyste." />}
+                  </div>
+                </Card>
+
+              <Card title="Votre décision" description="L'assistant n'agit jamais sur un compte. La décision vous appartient et elle est tracée.">
+                <div className="card-body decision-bar">
+                  <button className="btn danger" onClick={() => onDecide("fraude")}><XCircle size={18} />Fraude confirmée</button>
+                  <button className="btn success" onClick={() => onDecide("legitime")}><CheckCircle2 size={18} />Légitime</button>
+                  <button className="btn" onClick={() => onDecide("escalade")}><ShieldAlert size={18} />Escalader</button>
+                  <span className="muted t-sm" style={{ marginLeft: "auto" }}><Gavel size={14} style={{ verticalAlign: -2 }} /> Passe à l'alerte suivante après la décision</span>
+                </div>
+              </Card>
+            </motion.div>
+          </AnimatePresence>
         )}
       </div>
-    </>
+    </Page>
   );
 }

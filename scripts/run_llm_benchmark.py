@@ -48,7 +48,7 @@ def main(argv=None) -> int:
         print("MODE SIMULÉ (faux LLM) : vérifie le pipeline, ne produit AUCUNE mesure.\n")
     else:
         o = cfg["ollama"]
-        client = OllamaClient(o["base_url"], o["timeout_s"], o["temperature"], o["seed"])
+        client = OllamaClient(o["base_url"], o["timeout_s"], o["temperature"], o["seed"], o.get("max_tokens", 512))
         model_a, model_b = cfg["models"]["A"], cfg["models"]["B"]
         try:
             have = client.available_models()

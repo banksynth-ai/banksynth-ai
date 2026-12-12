@@ -30,15 +30,18 @@ class OllamaClient:
     label = "mesuré"
 
     def __init__(self, base_url: str = "http://localhost:11434", timeout: float = 120.0,
-                 temperature: float = 0.0, seed: int = 0):
+                 temperature: float = 0.0, seed: int = 0, max_tokens: int = 512):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.temperature = temperature
         self.seed = seed
+        # Small models in JSON mode can generate without stopping; cap the answer length so a
+        # runaway answer fails fast (invalid JSON) instead of blocking the server queue.
+        self.max_tokens = max_tokens
 
     def chat(self, model: str, messages: list[dict], case: Case | None = None) -> LLMResult:
         payload = {"model": model, "messages": messages, "stream": False, "format": "json",
-                   "options": {"temperature": self.temperature, "seed": self.seed}}
+                   "options": {"temperature": self.temperature, "seed": self.seed, "num_predict": self.max_tokens}}
         t0 = time.perf_counter()
         try:
             r = requests.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)

@@ -214,7 +214,7 @@ class OllamaToolClient:
     def chat(self, model: str, messages: list[dict], tools: list[dict]) -> dict:
         r = requests.post(f"{self.base_url}/api/chat", timeout=self.timeout, json={
             "model": model, "messages": messages, "tools": tools, "stream": False,
-            "options": {"temperature": 0.0, "seed": self.seed}})
+            "options": {"temperature": 0.0, "seed": self.seed, "num_predict": 512}})
         r.raise_for_status()
         return r.json()
 
