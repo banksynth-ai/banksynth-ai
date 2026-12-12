@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ErrorBar, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CircleCheck, CircleX } from "lucide-react";
 import { DEMO, getLlmSummary } from "../api";
 import { Badge, Card, COLORS, PageHeader, Table } from "../components/ui";
 import { j1Results } from "../demo/data";
@@ -39,9 +40,9 @@ export default function Benchmark() {
         </Card>
         <Card title="J2 · Décision H2" aside={<Badge tone={h2 ? "ok" : "ko"}>{h2 ? "H2 retenue" : "H2 rejetée"}{DEMO ? " · simulé" : ""}</Badge>}>
           <ul className="checks">
-            <li className={gain !== null && gain >= 20 ? "ok" : "ko"}>Gain de conformité vs mono-A : {gain !== null ? `${gain > 0 ? "+" : ""}${gain} pts` : "—"} (seuil +20)</li>
-            <li className={critOk ? "ok" : "ko"}>Cas critiques T07, T09, T10 : {c?.critical_ok ?? "—"}</li>
-            <li className={c && c.p95_s < 15 ? "ok" : "ko"}>Latence p95 : {c ? `${c.p95_s} s` : "—"} (seuil 15 s)</li>
+            <li className={gain !== null && gain >= 20 ? "ok" : "ko"}>{(gain !== null && gain >= 20 ? "ok" : "ko") === "ok" ? <CircleCheck size={18} /> : <CircleX size={18} />}Gain de conformité vs mono-A : {gain !== null ? `${gain > 0 ? "+" : ""}${gain} pts` : "—"} (seuil +20)</li>
+            <li className={critOk ? "ok" : "ko"}>{(critOk ? "ok" : "ko") === "ok" ? <CircleCheck size={18} /> : <CircleX size={18} />}Cas critiques T07, T09, T10 : {c?.critical_ok ?? "—"}</li>
+            <li className={c && c.p95_s < 15 ? "ok" : "ko"}>{(c && c.p95_s < 15 ? "ok" : "ko") === "ok" ? <CircleCheck size={18} /> : <CircleX size={18} />}Latence p95 : {c ? `${c.p95_s} s` : "—"} (seuil 15 s)</li>
           </ul>
           <p className="muted small">Règle fixée avant les résultats : si la cascade échoue, retour à mono-A. Résultats actuels issus d'un faux LLM (vérification du pipeline) : à remplacer par experiments/llm_summary.csv.</p>
         </Card>

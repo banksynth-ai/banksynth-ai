@@ -18,25 +18,30 @@ where ollama >nul 2>&1 || set "OLLAMA=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
 "%OLLAMA%" --version >> "%LOG%" 2>&1
 if errorlevel 1 (echo ==== ECHEC : Ollama introuvable >> "%LOG%" & echo Ollama introuvable & pause & exit /b 1)
 
-echo [1/5] Demarrage d'Ollama...
+echo [1/6] Demarrage d'Ollama...
 "%OLLAMA%" list >nul 2>&1 || (start "" /min "%OLLAMA%" serve & timeout /t 8 >nul)
 
-echo [2/5] Installation des paquets Python...
+echo [2/6] Installation des paquets Python...
 "%PY%" -m pip install -q -r requirements-llm.txt >> "%LOG%" 2>&1
 echo ==== PIP OK >> "%LOG%"
 
-echo [3/5] Telechargement des modeles (environ 5 Go la premiere fois)...
+echo [3/6] Telechargement des modeles (environ 5 Go la premiere fois)...
 "%OLLAMA%" pull qwen2.5:1.5b >> "%LOG%" 2>&1
 "%OLLAMA%" pull mistral:7b >> "%LOG%" 2>&1
 "%OLLAMA%" list >> "%LOG%" 2>&1
 echo ==== MODELES OK >> "%LOG%"
 
-echo [4/5] Tests unitaires...
+echo [4/6] Tests unitaires...
 "%PY%" -m pytest -q tests/test_verifier.py tests/test_cascade.py >> "%LOG%" 2>&1
 echo ==== TESTS TERMINES >> "%LOG%"
 
-echo [5/5] Benchmark : 5 strategies x 30 cas x 3 passages (30 a 90 min). Ne ferme pas cette fenetre.
+echo [5/6] Benchmark : 5 strategies x 30 cas x 3 passages (30 a 90 min). Ne ferme pas cette fenetre.
 "%PY%" scripts/run_llm_benchmark.py >> "%LOG%" 2>&1
+echo ==== BENCHMARK TERMINE >> "%LOG%"
+echo [6/6] Evaluation de l'agent (10 demandes, Mistral 7B)...
+"%PY%" -m pytest -q tests/test_agent.py >> "%LOG%" 2>&1
+"%PY%" scripts/run_agent_eval.py >> "%LOG%" 2>&1
+echo ==== AGENT TERMINE >> "%LOG%"
 echo ==== FIN %date% %time% >> "%LOG%"
 findstr /b "====" "%LOG%"
 echo Termine. Les resultats sont dans le dossier experiments.

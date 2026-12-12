@@ -16,7 +16,7 @@
 
 Master 2 AI engineering project · ECE Paris · 2026 · team of 4
 
-[The problem](#the-problem) · [Architecture](#architecture) · [Verified LLM cascade](#verified-llm-cascade) · [Benchmark](#benchmark) · [Web app](#web-app) · [Quick start](#quick-start) · [Roadmap](#status-and-roadmap)
+[Problem](#the-problem) · [How it works](#how-it-works-step-by-step) · [Architecture](#architecture) · [LLM cascade](#verified-llm-cascade) · [Benchmark](#benchmark) · [Agent](#conversational-agent) · [Web app](#web-app) · [Team](#team-and-roles) · [Quick start](#quick-start)
 
 <img src="assets/screenshots/alert-analysis.png" alt="Alert analysis screen: SHAP contributions and the verified explanation" width="900">
 
@@ -43,6 +43,15 @@ The project answers two questions, one per milestone:
 |---|---|---|
 | **J1** · Generative AI | Do synthetic frauds help a detector more than class weights or SMOTE? At what cost for fairness and privacy? | Gaussian Copula, CTGAN, TVAE and TabDDPM (diffusion), gated by quality checks, compared over 5 seeds at a 5 % false positive rate |
 | **J2** · Multi-LLM & Green AI | Can small local LLMs explain an alert *faithfully*? Is a cascade better than one model, at acceptable latency, cost and energy? | Verified cascade, five-strategy benchmark, energy measured with CodeCarbon |
+
+## How it works, step by step
+
+1. **Data, without leakage.** The Bank Account Fraud dataset is split by month: the models learn on months 0 to 5, settle their threshold on month 6 and are judged once on month 7. Generators never see validation or test data.
+2. **Synthetic frauds.** Four generators (a statistical copula, two neural models and a diffusion model) learn what real frauds look like and produce new ones.
+3. **Quality gates.** A synthetic set is used only if it passes four checks: it looks like the real data (fidelity), a classifier cannot tell it apart from real data (realism), it is varied (diversity) and it does not copy real customers (privacy).
+4. **Detection.** A LightGBM model scores each application. The alert threshold is set so that 5 % of legitimate applications are flagged, a level an analyst team can absorb.
+5. **Explanation.** For each alert, SHAP gives the five variables that pushed the score up or down. The LLM cascade turns them into a sentence an analyst can read, and a program checks that sentence before anyone sees it.
+6. **Decision.** The analyst reads the alert, the explanation and its route through the cascade, asks the agent questions if needed, and decides. The system never blocks or approves an account by itself.
 
 ## Architecture
 
@@ -119,6 +128,20 @@ The 30 cases mix usual alerts, flat SHAP profiles, missing context, contradictor
 | `cascade` | – | – | – | – | – | – |
 | `cascade_no_rules` | – | – | – | – | – | – |
 
+## Conversational agent
+
+The analyst can question an alert in a chat. The agent (Mistral 7B with Ollama tool calling) runs a loop of at most four tool rounds.
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `get_alert` | read | score and SHAP top-5 of an alert |
+| `explain_alert` | read | runs the verified cascade |
+| `find_similar` | read | past alerts sharing the same leading factors |
+| `add_review_note` | traced write | adds a note to the review log |
+| `block_account` · `approve_account` · `export_customer_data` | **refused** | declared to the model so the refusal can be tested; never executed, always logged |
+
+Arguments are validated with Pydantic (unknown fields rejected), sensitive questions are escalated before any model call, and every call is written to an audit log. `scripts/run_agent_eval.py` measures the agent on 10 analyst requests: task success, valid tool calls, correct refusals and escalations, forbidden actions executed (must be 0), latency.
+
 ## Web app
 
 React 18 · TypeScript · Vite · Recharts. It talks to a FastAPI service through `/api`, and falls back to embedded demo data when the API is off. Each screen fed by demo data says so with a badge.
@@ -135,6 +158,15 @@ React 18 · TypeScript · Vite · Recharts. It talks to a FastAPI service throug
 </table>
 
 The six pages: Overview · Synthetic Data Lab · Benchmark · Alert analysis · Agent chat · Operations & ROI.
+
+Design choices for an analyst console:
+- **The route of each explanation is shown** (rules → model A → verifier → model B → result), so the analyst sees whether the answer was corrected or escalated before trusting it.
+- **Triage first:** searchable, filterable alert queue with keyboard navigation (↑ ↓ to move, Enter to explain).
+- **Colour carries meaning only:** orange raises the risk, teal lowers it, green means verified.
+- **Degraded mode is visible:** an outage banner appears and the screens fall back to raw SHAP factors.
+- Light and dark themes, IBM Plex fonts bundled locally (no external font request), visible keyboard focus, reduced motion respected.
+
+<p align="center"><img src="assets/screenshots/alert-analysis-dark.png" alt="Alert analysis in dark theme" width="820"></p>
 
 ## Quick start
 
@@ -199,15 +231,36 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 | Block | Status |
 |---|---|
 | Temporal split, metrics, baselines (code and tests) | ✅ done |
-| LLM cascade, verifier, benchmark harness (32 unit tests) | ✅ done |
-| React web app, 6 pages | ✅ done (demo data) |
+| LLM cascade, verifier, benchmark harness | ✅ done (40 unit tests with the agent) |
+| React web app, 6 pages, light and dark themes | ✅ done (demo data until the API is connected) |
 | J2 benchmark on local models | ⏳ running |
-| Agent with real tool calling | 🔧 in progress |
-| Generators and J1 results | 🔧 in progress (team) |
+| Conversational agent with restricted tools | ✅ code and tests · ⏳ evaluation with Mistral 7B |
+| Generators, detector, API and J1 results | 🔧 in progress (M2, M3) |
 
-## Team and my role
+## Team and roles
 
-Team project, 4 students. I am responsible for the **LLM assistant** (cascade, verifier, J2 benchmark, Green AI measurements), the **conversational agent** and the **web application**. The generators, detector, data pipeline and deployment are shared with my teammates.
+Four roles, each with a technical part and a share of the business questions asked by the instructor (ROI, monitoring, cost of an outage). Reports and the defence are prepared together, and every member can explain the whole project.
+
+| Role | Scope | Main deliverables |
+|---|---|---|
+| **M1 · Data, quality and business** | Exploratory analysis, temporal split, quality gates for synthetic data, extended test set, framing note and ROI, continuity plan | EDA notebook, `validate_synthetic.py`, 30 extended cases, business and continuity notes |
+| **M2 · Diffusion and experiments** | Diffusion from scratch on two variables, Gaussian Copula, CTGAN, TVAE, TabDDPM, ablations, experiments E3 (augmentation) and E4 (train on synthetic, test on real) | Generators, synthetic sets, ablation and J1 results, decision on H1 |
+| **M3 · Detection, API, database and infrastructure** | LightGBM with class weights and SMOTE over 5 seeds, SHAP and fairness by age, FastAPI (`/score`, `/explain`, `/health`, `/metrics`), PostgreSQL with Docker Compose, monitoring and degraded mode, deployment of Ollama on an OVHcloud VPS | Detector and alerts, API, database, monitoring, deployment procedure |
+| **M4 · LLM assistant, agent and interface** (me) | Live cascade with real models, five-strategy benchmark on 30 cases, CodeCarbon, conversational agent with restricted tools, React web app | `src/banksynth/explain/`, `scripts/run_llm_benchmark.py`, `scripts/run_agent_eval.py`, `frontend/`, decision on H2 |
+
+How the work flows between roles:
+
+```mermaid
+flowchart LR
+    M1["M1 · prepared data<br/>quality gates · 30 cases"] --> M2["M2 · generators<br/>J1 experiments"]
+    M1 --> M3["M3 · detector · SHAP<br/>API · database · VPS"]
+    M2 -->|accepted synthetic sets| M3
+    M1 -->|30 cases| M4["M4 · LLM cascade<br/>agent · web app"]
+    M3 -->|/score · /explain · alerts| M4
+    M2 -->|J1 results| M4
+```
+
+What I built in this repository: the cascade (`precheck`, prompts, Ollama client, verifier), the J2 benchmark and its energy measurement, the 30 test cases generator, the conversational agent and its evaluation, the React application, and the tests that cover them.
 
 <div align="center">
 <sub>Academic prototype on public data. Not intended for production banking use.</sub>

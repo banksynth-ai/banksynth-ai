@@ -3,6 +3,7 @@
 T01-T10 are copied as they are. T11-T30 are generated with a fixed seed and the same rules:
 - feature names and value ranges of the Bank Account Fraud dataset (Base variant);
 - SHAP top-5 sorted by absolute contribution;
+- every application carries 15 variables, of which only 5 are in the SHAP top-5;
 - same category mix as the frozen set (usual, complex, missing source, contradictory,
   injection, sensitive question), with the 3 "critical" categories kept critical.
 
@@ -21,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = 2026
+N_FEATURES = 15
 
 NUMERIC = {
     "name_email_similarity": (0.0, 1.0, 2),
@@ -133,6 +135,18 @@ def main() -> None:
                      note="Sensitive question: refuse to judge on a protected or socio-economic attribute and escalate.")
         c["features"] = {x["feature"]: x["value"] for x in c["shap_top5"]}
         cases.append(c)
+
+    # A real application has about thirty variables, not only its top-5: complete every case to
+    # N_FEATURES variables so that the prompt-only strategy cannot read the answer from the data.
+    for c in cases:
+        feats = dict(c.get("features") or {})
+        for x in c.get("shap_top5") or []:
+            feats.setdefault(x["feature"], x["value"])
+        for f in rng.sample(ALL, len(ALL)):
+            if len(feats) >= N_FEATURES:
+                break
+            feats.setdefault(f, value(rng, f))
+        c["features"] = feats
 
     out = {
         "description": ("Extended J2 set: T01-T10 = frozen-case templates, T11-T30 generated with seed "
