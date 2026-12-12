@@ -42,3 +42,4 @@ frontend/dist/
 publier_github.bat
 maj_github.bat
 commit_msg.txt
+experiments/checkpoints/

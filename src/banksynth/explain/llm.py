@@ -43,11 +43,26 @@ class OllamaClient:
         payload = {"model": model, "messages": messages, "stream": False, "format": "json",
                    "options": {"temperature": self.temperature, "seed": self.seed, "num_predict": self.max_tokens}}
         t0 = time.perf_counter()
-        try:
-            r = requests.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
-            r.raise_for_status()
-            data = r.json()
-        except Exception as e:  # network, timeout, model missing
+        data, err = None, None
+        for attempt in range(2):  # one retry on a transient server error (HTTP 5xx, connection reset)
+            try:
+                r = requests.post(f"{self.base_url}/api/chat", json=payload, timeout=self.timeout)
+                if r.status_code >= 500 and attempt == 0:
+                    time.sleep(3)
+                    continue
+                r.raise_for_status()
+                data = r.json()
+                break
+            except requests.exceptions.ConnectionError as e:
+                err = e
+                if attempt == 0:
+                    time.sleep(3)
+                    continue
+            except Exception as e:  # timeout, model missing, bad JSON envelope
+                err = e
+                break
+        if data is None:
+            e = err or RuntimeError("no answer")
             return LLMResult("", model, (time.perf_counter() - t0) * 1000, 0, 0, error=type(e).__name__ + ": " + str(e)[:200])
         return LLMResult(text=data.get("message", {}).get("content", ""), model=model,
                          latency_ms=(time.perf_counter() - t0) * 1000,

@@ -3,6 +3,7 @@ REM BankSynth AI - J2 : installe, teste puis lance le vrai benchmark LLM (Ollama
 chcp 65001 >nul
 cd /d "%~dp0"
 set "LOG=%~dp0benchmark_llm_log.txt"
+if exist "%LOG%" type "%LOG%" >> "%~dp0benchmark_llm_log_precedent.txt"
 set PYTHONUNBUFFERED=1
 set PYTHONIOENCODING=utf-8
 echo ==== DEBUT %date% %time% > "%LOG%"
@@ -36,7 +37,7 @@ echo [4/6] Tests unitaires...
 echo ==== TESTS TERMINES >> "%LOG%"
 
 echo [5/6] Benchmark : 5 strategies x 30 cas x 3 passages (30 a 90 min). Ne ferme pas cette fenetre.
-"%PY%" scripts/run_llm_benchmark.py >> "%LOG%" 2>&1
+"%PY%" scripts/run_llm_benchmark.py --resume >> "%LOG%" 2>&1
 echo ==== BENCHMARK TERMINE >> "%LOG%"
 echo [6/6] Evaluation de l'agent (10 demandes, Mistral 7B)...
 "%PY%" -m pytest -q tests/test_agent.py >> "%LOG%" 2>&1

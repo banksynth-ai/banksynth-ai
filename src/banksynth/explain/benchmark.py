@@ -67,7 +67,8 @@ class _Energy:
 
 
 def run_benchmark(cases: list[Case], client, model_a: str, model_b: str, strategies=STRATEGIES,
-                  repeats: int = 3, out_dir: str | Path = "experiments", energy: bool = True, log=print) -> list[dict]:
+                  repeats: int = 3, out_dir: str | Path = "experiments", energy: bool = True, log=print,
+                  resume: bool = False) -> list[dict]:
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     label = getattr(client, "label", "mesuré")
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -83,7 +84,18 @@ def run_benchmark(cases: list[Case], client, model_a: str, model_b: str, strateg
 
     total = len(strategies) * repeats * len(cases)
     done = 0
+    ckpt_dir = out_dir / "checkpoints"
+    ckpt_dir.mkdir(exist_ok=True)
     for strategy in strategies:
+        ckpt = ckpt_dir / f"{strategy}.json"
+        if resume and ckpt.exists():
+            saved = json.loads(ckpt.read_text(encoding="utf-8"))
+            if saved.get("n_cases") == len(cases) and saved.get("repeats") == repeats:
+                rows += saved["rows"]; calls += saved["calls"]; summary.append(saved["summary"])
+                done += repeats * len(cases)
+                log(f"{strategy:17s} repris du point de sauvegarde ({saved['summary']['compliance_pct']} %)")
+                continue
+        scalls_start = len(calls)
         meter.start(strategy)
         t0 = time.perf_counter()
         srows = []
@@ -108,6 +120,9 @@ def run_benchmark(cases: list[Case], client, model_a: str, model_b: str, strateg
         rows += srows
         summary.append(_summarize(strategy, srows, label, wall, kwh, gco2, meter.status))
         s = summary[-1]
+        # Save each finished strategy so that an interrupted run can resume (--resume).
+        ckpt.write_text(json.dumps({"n_cases": len(cases), "repeats": repeats, "rows": srows,
+                                    "calls": calls[scalls_start:], "summary": s}, ensure_ascii=False), encoding="utf-8")
         log(f"{strategy:17s} conformité {s['compliance_pct']:5.1f} %  cas critiques {s['critical_ok']}  "
             f"p95 {s['p95_s']:.1f} s  appels/cas {s['calls_per_case']:.2f}")
 

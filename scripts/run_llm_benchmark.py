@@ -34,6 +34,7 @@ def main(argv=None) -> int:
     p.add_argument("--out", default=None)
     p.add_argument("--mock", action="store_true", help="fake LLM, for pipeline checks only")
     p.add_argument("--no-energy", action="store_true")
+    p.add_argument("--resume", action="store_true", help="reuse strategies already finished (experiments/checkpoints)")
     a = p.parse_args(argv)
 
     cfg = yaml.safe_load(open(a.config, encoding="utf-8"))
@@ -62,7 +63,7 @@ def main(argv=None) -> int:
             return 1
 
     print(f"{len(cases)} cas × {repeats} passage(s) × {len(strategies)} stratégie(s) — A = {model_a}, B = {model_b}\n")
-    run_benchmark(cases, client, model_a, model_b, strategies, repeats, out, energy=not a.no_energy)
+    run_benchmark(cases, client, model_a, model_b, strategies, repeats, out, energy=not a.no_energy, resume=a.resume)
     print(f"\nRésultats : {out}")
     return 0
 

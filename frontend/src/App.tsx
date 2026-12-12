@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  Activity, BarChart3, Bell, Check, ChevronRight, ChevronsUpDown, Download, FlaskConical, Home, Keyboard, Languages,
+  Activity, BarChart3, Bell, ChevronRight, Download, FlaskConical, Home, Keyboard, Languages,
   LayoutDashboard, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, Power, ScanSearch, ScrollText, Search, Settings,
   ShieldCheck, Sun, TriangleAlert, Wrench,
 } from "lucide-react";
 import { alerts } from "./demo/data";
-import { Avatar, downloadCsv, Toaster } from "./components/ui";
+import { downloadCsv, Toaster } from "./components/ui";
 import CommandPalette from "./components/CommandPalette";
 import Dashboard from "./pages/Dashboard";
 import SyntheticLab from "./pages/SyntheticLab";
@@ -53,13 +53,13 @@ function Menu({ button, children, open, setOpen, width = 320 }: { button: ReactN
 }
 
 export default function App() {
-  const { t, lang, setLang, notices, readAll, readOne, me, team, setMe, decisions, toast, log } = useApp();
+  const { t, lang, setLang, notices, readAll, readOne, decisions, toast, log } = useApp();
   const [outage, setOutage] = useState<Outage>({ detector: false, llm: false });
   const [theme, setTheme] = useState<"light" | "dark">(readTheme);
   const [side, setSide] = useState<boolean>(readSide);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
-  const [menu, setMenu] = useState<"" | "bell" | "tools" | "me">("");
+  const [menu, setMenu] = useState<"" | "bell" | "tools">("");
   const location = useLocation();
   const go = useNavigate();
 
@@ -135,24 +135,6 @@ export default function App() {
                 <NavLink to="/benchmark" className="btn sm" style={{ marginTop: 12, width: "100%", textDecoration: "none" }}>{t("Voir le protocole", "See the protocol")}</NavLink>
               </div>
             </nav>
-            <Menu open={menu === "me"} setOpen={(v) => setMenu(v ? "me" : "")} width={300}
-              button={
-                <button className="user" onClick={() => setMenu(menu === "me" ? "" : "me")} aria-label={t("Changer de membre", "Switch member")}>
-                  <Avatar name={me.name} tone="brand" />
-                  <div style={{ minWidth: 0, flex: 1, textAlign: "left" }}><b>{me.name}</b><span>{me.role[lang]}</span></div>
-                  <ChevronsUpDown size={16} color="var(--text-4)" />
-                </button>
-              }>
-              <div className="popover-head"><h3>{t("Équipe BankSynth", "BankSynth team")}</h3><span className="badge gray">{team.length}</span></div>
-              {team.map((m) => (
-                <button key={m.id} className="menu-item" onClick={() => { setMe(m.id); setMenu(""); toast({ tone: "info", title: t(`Connecté en tant que ${m.name}`, `Signed in as ${m.name}`), body: t("Vos actions seront signées à ce nom.", "Your actions will be signed with this name.") }); }}>
-                  <Avatar name={m.name} size="sm" tone={m.id === me.id ? "brand" : undefined} />
-                  <div style={{ flex: 1, textAlign: "left" }}><b>{m.name}</b><div className="t-xs muted">{m.id} · {m.role[lang]}</div></div>
-                  {m.id === me.id && <Check size={16} color="var(--brand)" />}
-                </button>
-              ))}
-              <button className="menu-item" onClick={() => { go("/parametres"); setMenu(""); }}><Settings size={16} />{t("Modifier mon nom", "Edit my name")}</button>
-            </Menu>
           </motion.aside>
         )}
       </AnimatePresence>
