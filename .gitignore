@@ -1,0 +1,42 @@
+# Data (never commit raw or generated datasets)
+data/raw/*
+data/processed/*
+data/synthetic/*
+!data/**/.gitkeep
+
+# Outputs
+mlruns/
+reports/runs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Notebooks / IDE
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# Secrets
+kaggle.json
+.env
+
+# Team documents and local logs (not published)
+docs/
+*_log.txt
+
+# LLM benchmark
+experiments/mock/
+emissions.csv
+.codecarbon.config
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+publier_github.bat

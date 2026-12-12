@@ -1,0 +1,27 @@
+# Core
+pandas>=2.1
+numpy>=1.26
+pyarrow>=14
+pyyaml>=6
+scikit-learn>=1.4
+imbalanced-learn>=0.12
+xgboost>=2.0
+
+# Synthetic data (week 2)
+sdv>=1.15
+sdmetrics>=0.14
+
+# Explainability / fairness (week 3)
+shap>=0.45
+fairlearn>=0.10
+
+# Tracking / app
+mlflow>=2.12
+streamlit>=1.35
+plotly>=5.20
+matplotlib>=3.8
+
+# Dev
+pytest>=8
+ruff>=0.4
+kaggle>=1.6

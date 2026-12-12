@@ -1,0 +1,34 @@
+# BankSynth AI - main experiment configuration
+# Every script reads this file: change values here, never hard-code them.
+
+data:
+  raw_path: data/raw/Base.csv          # BAF "Base" variant downloaded from Kaggle
+  target: fraud_bool
+  time_column: month
+  # Temporal split (month values). To be confirmed after EDA (frauds per month).
+  train_months: [0, 1, 2, 3, 4, 5]
+  valid_months: [6]
+  test_months: [7]
+  # Columns used for the fairness analysis, never removed from the data.
+  sensitive_columns: [customer_age]
+  # Optional: downsample legitimate rows in TRAIN only, to speed up experiments.
+  # null = keep everything. Example: 0.2 keeps 20% of the legitimate train rows.
+  train_negative_fraction: null
+
+evaluation:
+  target_fpr: 0.05          # operating point used in the BAF paper (recall at 5% FPR)
+  n_bootstrap: 1000         # bootstrap resamples for confidence intervals on test
+  seeds: [0, 1, 2, 3, 4]    # every experiment is repeated for each seed
+
+models:
+  # Detectors trained in each experiment
+  - logreg
+  - xgboost
+
+experiments:
+  # E1a: no rebalancing | E1b: class weights | E2: SMOTE-NC
+  - E1a_baseline
+  - E1b_class_weight
+  - E2_smote
+
+output_dir: reports/runs
