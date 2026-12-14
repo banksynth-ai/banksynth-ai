@@ -1,0 +1,114 @@
+{
+  "statut": "mesuré",
+  "mois": 7,
+  "n": 2000,
+  "version": "lgbm-e1-g0-deab14",
+  "client_p50_ms": 32.0,
+  "client_p95_ms": 97.5,
+  "serveur": {
+    "n": 2000,
+    "p50_ms": 26.4,
+    "p95_ms": 84.1,
+    "erreurs_5xx": 0
+  },
+  "taux_alertes": 0.051,
+  "scores_degrades": 0,
+  "alertes_monitoring": [
+    {
+      "indicateur": "ks:income",
+      "valeur": 0.1012,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:current_address_months_count",
+      "valeur": 0.1167,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "psi:zip_count_4w",
+      "valeur": 0.8167,
+      "seuil": 0.2,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:zip_count_4w",
+      "valeur": 0.3612,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "psi:velocity_6h",
+      "valeur": 1.2876,
+      "seuil": 0.2,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:velocity_6h",
+      "valeur": 0.4501,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "psi:velocity_24h",
+      "valeur": 2.4383,
+      "seuil": 0.2,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:velocity_24h",
+      "valeur": 0.6256,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "psi:velocity_4w",
+      "valeur": 3.7545,
+      "seuil": 0.2,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:velocity_4w",
+      "valeur": 0.8709,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:bank_branch_count_8w",
+      "valeur": 0.1157,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "psi:date_of_birth_distinct_emails_4w",
+      "valeur": 0.4949,
+      "seuil": 0.2,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:date_of_birth_distinct_emails_4w",
+      "valeur": 0.2747,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "psi:credit_risk_score",
+      "valeur": 0.2425,
+      "seuil": 0.2,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:credit_risk_score",
+      "valeur": 0.1526,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    },
+    {
+      "indicateur": "ks:session_length_in_minutes",
+      "valeur": 0.1291,
+      "seuil": 0.1,
+      "action": "analyse de dérive ; réentraînement"
+    }
+  ]
+}
