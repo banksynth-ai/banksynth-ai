@@ -1,0 +1,82 @@
+# Démarrage : docker compose up --build
+# Les valeurs par défaut suffisent pour une démo locale ; les changer dans .env (voir .env.example).
+# Tous les ports sont liés à 127.0.0.1 : rien n'est exposé sur le réseau.
+name: banksynth
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: banksynth
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-banksynth_dev}
+      POSTGRES_DB: banksynth
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${PORT_POSTGRES:-5432}:5432"
+    healthcheck:
+      # -h 127.0.0.1 : au premier démarrage, un serveur provisoire répond seulement en local (socket)
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U banksynth -d banksynth"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    environment:
+      BANKSYNTH_DATABASE_URL: postgresql+psycopg://banksynth:${POSTGRES_PASSWORD:-banksynth_dev}@postgres:5432/banksynth
+      # m4 = vraie cascade ; stub = bouchon factice (réponses marquées « simule »)
+      BANKSYNTH_CASCADE: ${BANKSYNTH_CASCADE:-m4}
+      # Ollama sur la machine hôte, ou tunnel SSH vers le VPS (docs/deploiement_vps.md)
+      BANKSYNTH_OLLAMA_URL: ${BANKSYNTH_OLLAMA_URL:-http://host.docker.internal:11434}
+      # Autorise POST /ops/panne pendant la démonstration
+      BANKSYNTH_SIMULATION: ${BANKSYNTH_SIMULATION:-true}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - synthetique:/app/data/synthetic
+    ports:
+      - "127.0.0.1:${PORT_API:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # pg_dump au démarrage puis toutes les 24 h, 7 sauvegardes gardées dans ./sauvegardes
+  sauvegarde:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGUSER: banksynth
+      PGPASSWORD: ${POSTGRES_PASSWORD:-banksynth_dev}
+      PGDATABASE: banksynth
+    volumes:
+      - ./scripts/sauvegarde_pg.sh:/sauvegarde_pg.sh:ro
+      - ./sauvegardes:/sauvegardes
+    entrypoint: ["/bin/sh", "/sauvegarde_pg.sh", "boucle"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # EMPLACEMENT pour l'interface Streamlit de M4 : app/main.py est à fournir par M4.
+  # Une fois le fichier présent : docker compose --profile interface up
+  interface:
+    image: python:3.12-slim
+    profiles: ["interface"]
+    working_dir: /app
+    command: sh -c "pip install -q streamlit requests && streamlit run app/main.py --server.address=0.0.0.0"
+    environment:
+      BANKSYNTH_API_URL: http://api:8000
+    volumes:
+      - ./app:/app/app:ro
+    ports:
+      - "127.0.0.1:${PORT_INTERFACE:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  synthetique:

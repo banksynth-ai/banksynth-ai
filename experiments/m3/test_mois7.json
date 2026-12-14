@@ -1,0 +1,13 @@
+{
+  "passages": [
+    {
+      "date": "2026-12-13T22:16:55+00:00",
+      "statut": "mesuré",
+      "donnees": "Base.csv (1000000 lignes)",
+      "config_hash": "deab14af803a",
+      "code_hash": "2a8e5b17cc72",
+      "commit": "46887d6",
+      "versions": "python 3.12.16 ; lightgbm 4.7.0"
+    }
+  ]
+}

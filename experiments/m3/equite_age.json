@@ -1,0 +1,70 @@
+{
+  "statut": "mesuré",
+  "partition": "validation (mois 6)",
+  "ratio_fpr": 0.33214031573659836,
+  "reference_dossier": 0.33,
+  "deux_groupes": [
+    {
+      "group": "50 ans et plus",
+      "fpr": 0.10851467796115087,
+      "n_legit": 20541
+    },
+    {
+      "group": "moins de 50 ans",
+      "fpr": 0.03604209940007194,
+      "n_legit": 86177
+    }
+  ],
+  "par_decennie": [
+    {
+      "group": 10,
+      "fpr": 0.010199350950394067,
+      "n_legit": 2157
+    },
+    {
+      "group": 20,
+      "fpr": 0.01561692827339559,
+      "n_legit": 25165
+    },
+    {
+      "group": 30,
+      "fpr": 0.03353996737357259,
+      "n_legit": 30650
+    },
+    {
+      "group": 40,
+      "fpr": 0.05896117709625953,
+      "n_legit": 28205
+    },
+    {
+      "group": 50,
+      "fpr": 0.09989086473647044,
+      "n_legit": 15577
+    },
+    {
+      "group": 60,
+      "fpr": 0.13439874246790673,
+      "n_legit": 3817
+    },
+    {
+      "group": 70,
+      "fpr": 0.13412017167381973,
+      "n_legit": 932
+    },
+    {
+      "group": 80,
+      "fpr": 0.15346534653465346,
+      "n_legit": 202
+    },
+    {
+      "group": 90,
+      "fpr": 0.3076923076923077,
+      "n_legit": 13
+    }
+  ],
+  "donnees": "Base.csv (1000000 lignes)",
+  "config_hash": "deab14af803a",
+  "code_hash": "2a8e5b17cc72",
+  "commit": "46887d6",
+  "versions": "python 3.12.16 ; lightgbm 4.7.0"
+}

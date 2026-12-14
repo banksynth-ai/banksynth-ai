@@ -1,0 +1,79 @@
+# Configuration de la partie M3 : détecteur, API, monitoring, mode dégradé.
+# Les variables d'environnement BANKSYNTH_* (voir .env.example) priment pour le déploiement.
+
+detecteur:
+  dossier_artefact: artifacts/detecteur
+  fpr_cible: 0.05                 # seuil fixé sur le mois 6
+  graines: [0, 1, 2, 3, 4]
+  experience_deployee: E1         # experience servie par l'API (graine : graine_deployee)
+  graine_deployee: 0
+  # Hyperparamètres communs à E1 et E2, choisis sur le mois 6 (scripts/m3_entrainer.py recherche)
+  lightgbm:
+    n_estimators: 700
+    learning_rate: 0.02
+    num_leaves: 31
+    min_child_samples: 100
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_lambda: 1.0
+  smote:
+    ratio: 0.05                   # fraudes / légitimes après SMOTE
+    k_voisins: 5
+  # Grille explorée par « recherche » : mois 6 seulement, graine 0
+  grille:
+    - {experience: E1, lightgbm: {learning_rate: 0.02, n_estimators: 700}}
+    - {experience: E1, lightgbm: {learning_rate: 0.02, n_estimators: 1000}}
+    - {experience: E1, lightgbm: {learning_rate: 0.03, n_estimators: 700}}
+    - {experience: E1, lightgbm: {learning_rate: 0.03, n_estimators: 700, num_leaves: 15}}
+    - {experience: E1, lightgbm: {learning_rate: 0.05, n_estimators: 400}}
+    - {experience: E1, lightgbm: {learning_rate: 0.05, n_estimators: 400, num_leaves: 15}}
+    - {experience: E1, lightgbm: {learning_rate: 0.05, n_estimators: 400, num_leaves: 63}}
+    - {experience: E1, lightgbm: {learning_rate: 0.05, n_estimators: 400, min_child_samples: 500}}
+    - {experience: E1, lightgbm: {learning_rate: 0.1, n_estimators: 200}}
+    - {experience: E2, lightgbm: {learning_rate: 0.02, n_estimators: 700}, smote: {ratio: 0.02}}
+    - {experience: E2, lightgbm: {learning_rate: 0.02, n_estimators: 700}, smote: {ratio: 0.05}}
+    - {experience: E2, lightgbm: {learning_rate: 0.02, n_estimators: 700}, smote: {ratio: 0.10}}
+    - {experience: E2, lightgbm: {learning_rate: 0.02, n_estimators: 700}, smote: {ratio: 0.20}}
+
+api:
+  taille_fenetre: 2000            # dernières requêtes gardées pour les percentiles
+  intervalle_sante_s: 15          # surveillance en arrière-plan (0 = désactivée)
+
+explication:
+  mode: m4                        # m4 = vraie cascade ; stub = bouchon de test
+  ollama_url: http://localhost:11434
+  modele_a: qwen2.5:1.5b
+  modele_b: mistral:7b
+  delai_max_s: 60                 # par appel LLM
+
+disjoncteur:
+  echecs_max: 3
+  reouverture_s: 30
+
+# Seuils d'alerte du dossier (section 14)
+seuils:
+  p95_score_ms: 800
+  p95_explain_ms: 15000
+  psi: 0.2
+  ks: 0.1                         # hypothèse M3 : le dossier ne donne pas de valeur pour KS
+  taux_alertes: 0.07
+  rejet_modele_a: 0.35
+  appels_llm_par_alerte: 1.3
+  min_observations: 500           # pas de calcul de dérive ni de taux en dessous
+
+# Règles de secours : points additionnés, variables sensibles (âge, revenu, emploi) exclues.
+# Poids = jugement métier (hypothèse). Seuil calé sur le mois 6 pour envoyer ~10 % des demandes
+# en revue manuelle : python scripts/m3_entrainer.py regles
+regles_secours:
+  version: regles-secours-v1
+  part_revue_cible: 0.10
+  seuil: 0.51
+  regles:
+    - {nom: score_credit_eleve,      variable: credit_risk_score,         op: ">=", valeur: 200,       points: 0.21}
+    - {nom: nom_email_differents,    variable: name_email_similarity,     op: "<=", valeur: 0.20,      points: 0.16}
+    - {nom: logement_ba,             variable: housing_status,            op: "==", valeur: BA,        points: 0.23}
+    - {nom: os_windows,              variable: device_os,                 op: "==", valeur: windows,   points: 0.13}
+    - {nom: plusieurs_emails_appareil, variable: device_distinct_emails_8w, op: ">=", valeur: 2,       points: 0.14}
+    - {nom: aucune_autre_carte,      variable: has_other_cards,           op: "==", valeur: 0,         points: 0.07}
+    - {nom: fixe_invalide,           variable: phone_home_valid,          op: "==", valeur: 0,         points: 0.06}

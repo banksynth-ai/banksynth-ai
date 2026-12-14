@@ -28,7 +28,9 @@ kaggle.json
 .env
 
 # Team documents and local logs (not published)
-docs/
+docs/*
+!docs/M3_explication.md
+!docs/deploiement_vps.md
 *_log.txt
 
 # LLM benchmark
@@ -44,3 +46,9 @@ maj_github.bat
 commit_msg.txt
 experiments/checkpoints/
 benchmark_llm_log_precedent.txt
+
+# M3 : sauvegardes, base locale et essais sur données factices
+/sauvegardes/
+/banksynth.db
+experiments/factice/
+/banksynth_M3.zip
