@@ -65,7 +65,15 @@ le code sans les données.
 | `m3_entrainer.py test` | E1 et E2, évaluation finale, **une seule fois** | 7 |
 | `m3_charger_experiences.py` | copie `results.csv` dans la table `experiments` | |
 | `m3_rejouer_flux.py --mois 6 --n 1000` | rejoue des demandes contre l'API, mesure la latence | 6 |
-| `m3_tester_vps.py --api http://localhost:8000` | test final du VPS | |
+| `m3_tester_vps.py --api http://localhost:8000` | test final avec de vrais modèles | |
+| `m3_mesurer_explain.py --n 30` | latence de `/explain`, puis de Mistral et Qwen 7B seuls | |
+| `m3_smoke.py` | contrôle rapide après un déploiement | |
+| `m3_deployer.py VERSION` | met à jour l'API, revient en arrière si le contrôle échoue | |
+| `m3_charge.py --paliers 4 16` | test de charge, adresse locale seulement | |
+| `m3_incident.py --ollama NOM` | arrête de vrais services et vérifie les replis | |
+
+**Pas assez de mémoire pour Ollama ?** Dans l'onglet Actions de GitHub, lance « Mesure LLM » ou « Preuves
+d'exploitation » : tout tourne sur une machine GitHub.
 
 Le verrou `experiments/m3/test_mois7.json` bloque une seconde évaluation du mois 7. Ne l'efface pas :
 changer le modèle après avoir vu le test fausserait le résultat. Le mois 7 a aussi servi, après coup et sans
@@ -88,8 +96,12 @@ Statut : **mesuré**, moyenne ± écart-type sur 5 graines.
 |---|---|---|
 | Alertes sur le mois 6 (modèle de l'API) | 6 105, dont 12,6 % de vraies fraudes (dossier : 6 090 et 12,5 %) | mesuré |
 | p95 de `/score`, 2 000 demandes, Docker sur PC | 49 ms (mois 6) et 84 ms (mois 7) ; objectif 500 ms | mesuré |
-| `/explain` avec le vrai Qwen2.5 1.5B, Docker sur PC sans GPU | 19 à 32 s sur 6 appels ; **cible de 15 s non atteinte ici** | mesuré, indicatif |
-| `/explain` sur le VPS, Mistral 7B, kWh | | **à mesurer** |
+| `/explain`, 30 alertes factices, GitHub 4 vCPU sans GPU | médiane 12,8 s, p95 **62,7 s** ; **cible de 15 s non atteinte** | mesuré |
+| dont Qwen 1.5B seul accepté (22 alertes sur 30) | p95 d'un appel à A : 13,8 s | mesuré |
+| dont passage par Mistral 7B (8 alertes sur 30) | p95 d'un appel à B : 55,7 s | mesuré |
+| Premier essai, avant d'indiquer la règle des deux sens à Qwen | rejet de A 80 %, p95 77 s (autre mélange d'alertes) | mesuré |
+| Charge de `/score`, 4 puis 16 clients | 132 req/s, p95 44 puis 155 ms, 0 erreur | mesuré |
+| Énergie de `/explain` (kWh) | | **à mesurer** ; voir le banc d'essai de M4 |
 | Règles de secours, mois 6 | 9,3 % des demandes en revue, 44,5 % des fraudes retrouvées | mesuré |
 
 Chaque ligne de `experiments/results.csv` contient la graine, l'empreinte de la configuration et du
@@ -134,6 +146,11 @@ code, le commit, les versions et le statut.
 | `derive.py` | PSI et KS par variable |
 | `monitoring.py` | latences, taux, indicateurs LLM, comparaison aux seuils |
 | `config.py` | lit `configs/m3.yaml` et les variables d'environnement |
+
+**Exploitation** : `docs/runbook.md` (incidents), `docs/readiness.md` (décision de mise en service),
+`experiments/m3/preuves/` (charge, incident, rollback, logs, tableau de bord). L'API sert ce tableau de bord
+sur `/dashboard`. `requirements-*.lock.txt` fige les versions exactes ; pour les mettre à jour :
+`uv pip compile requirements-api.txt --universal --python-version 3.12 -o requirements-api.lock.txt`.
 
 **Infrastructure** : `Dockerfile`, `docker-compose.yml`, `.env.example`, `scripts/sauvegarde_pg.sh`,
 `.github/workflows/ci.yml`.
@@ -191,9 +208,9 @@ disque.
 
 ## 9. Ce qu'il te reste à faire
 
-1. **Déployer le VPS** avec `docs/deploiement_vps.md`, puis lancer `m3_tester_vps.py` et mesurer le p95 de
-   `/explain` avec Qwen **et** Mistral. C'est le principal risque : sur ton PC, un seul appel à Qwen
-   dépasse déjà 15 s. Mistral 7B n'a pas été testé (pas assez de mémoire dans Docker).
+1. **Décider avec M4 d'un calcul de l'explication en arrière-plan** : le p95 de `/explain` est de 62,7 s
+   pour une cible de 15 s (voir `docs/readiness.md`). Le VPS est **optionnel** : les consignes ECE
+   n'imposent ni achat cloud ni déploiement public. Son guide reste dans `docs/deploiement_vps.md`.
 2. **Relire le code** et `docs/M3_explication.md` : tu dois pouvoir tout défendre à l'oral.
 3. **Voir avec M1 la règle « aucune catégorie absente »** : les gates rejettent parfois de **vraies**
    fraudes. Sur 3 découpages des fraudes réelles (2 717 lignes, mesuré), 2 sont rejetés : une catégorie

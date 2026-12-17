@@ -1,0 +1,11 @@
+# https://github.com/banksynth-ai/banksynth-ai/actions/runs/50104236708 (commit bace5d6)
+Version en service : aucune ; candidate : stable
+stable est en service.
+Version en service : stable ; candidate : candidate
+candidate est en service.
+Version en service : candidate ; candidate : cassee
+cassee refusée : detecteur en panne ; score calculé par les règles de secours ; top-5 SHAP incomplet
+Retour à candidate réussi en 6.9 s.
+Code de sortie : 1 (1 attendu). Alertes en base avant : 2 ; après : 4
+banksynth-api:candidate Up 5 seconds (healthy)
+Smoke test OK

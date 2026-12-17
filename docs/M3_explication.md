@@ -180,9 +180,24 @@ Ce n'est pas une fausse alerte : la moyenne de `velocity_4w` baisse de 6 189 (mo
 variables comptent les demandes récentes, donc elles suivent la période. Conclusion pratique : réentraîner
 régulièrement, et tester un modèle sans ces variables.
 
-## 6. Le VPS
+**Alertes automatiques.** Toutes les 15 s, l'API compare ces mesures aux seuils. Elle ouvre une alerte, puis
+la ferme seule. Essai réel : Ollama arrêté, alerte après 12 s, réponse en SHAP brut, retour à la normale 15 s
+après le redémarrage. Tout se voit sur `/dashboard`.
 
-Ollama tourne sur le VPS mais n'écoute que localement : **il n'a pas de mot de passe**, donc l'exposer
+**Charge.** 132 requêtes par seconde, sans erreur. De 4 à 16 clients, le débit ne monte plus : un seul
+processus Python est saturé. C'est déjà environ 3 200 fois le volume prévu.
+
+**Latence des explications.** Médiane 12,8 s, p95 62,7 s : Qwen seul tient la cible, Mistral non. Solution
+proposée : calculer l'explication dès la création de l'alerte.
+
+**Rollback.** Une version volontairement cassée a été refusée par le smoke test ; la précédente est revenue en
+6,9 s. Détails : [runbook.md](runbook.md) et [readiness.md](readiness.md).
+
+## 6. Le VPS (optionnel)
+
+Les consignes n'imposent pas de déploiement public. Le guide est prêt, mais le VPS n'a pas été déployé.
+
+Dans ce guide, Ollama tourne sur le VPS mais n'écoute que localement : **il n'a pas de mot de passe**, donc l'exposer
 donnerait un accès libre à n'importe qui. On passe par un tunnel SSH chiffré, avec une clé par personne.
 Procédure : [deploiement_vps.md](deploiement_vps.md).
 

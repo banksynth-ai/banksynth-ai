@@ -334,7 +334,7 @@ State of the shared repository on 17 December 2026 (all tests pass: `python -m p
 | EDA on the real BAF data, temporal split, quality gates (validity, fidelity, realism, diversity, privacy, utility, equity), business and ROI notes, continuity plan | M1 | ✅ in `main` (PR #2 and #3) · `docs/m1/` |
 | Extended test set from real month-6 alerts (`tests/cases_extended.json`) | M1 | 🔧 23 of 30 cases; team decision pending on how to reach 12 "usual" cases (keep the 0.95 rule and use the API detector) · format aligned with the M4 benchmark |
 | Synthetic generators (SMOTE-NC, Gaussian Copula, CTGAN, TVAE, TabDDPM), ablations, J1 experiments E1 to E4 | M2 | ⏳ announced by M2, not yet pushed to this repository |
-| Detector (LightGBM, SHAP, fairness by age), FastAPI, PostgreSQL, Docker, CI, monitoring and degraded mode, M1 gates on `/generate`, LLM latency measurement | M3 | ✅ in `main` · see [README_M3.md](README_M3.md) · VPS deployment in progress |
+| Detector (LightGBM, SHAP, fairness by age), FastAPI, PostgreSQL, Docker, CI, monitoring and degraded mode, M1 gates on `/generate`, LLM latency measurement | M3 | ✅ in `main` · see [README_M3.md](README_M3.md) · operations evidence and GO decision: [docs/readiness.md](docs/readiness.md) · VPS optional, not deployed |
 | LLM cascade, verifier, J2 benchmark (5 of 5 strategies, H2 decision), CodeCarbon | M4 | ✅ in `main` |
 | Conversational agent with restricted tools and its evaluation | M4 | ✅ 0 forbidden action executed; tool calling weak with Mistral 7B |
 | Web console: home page, 4 roles, alerts, assistant, benchmark, operations, audit | M4 | ✅ connected to the API (`VITE_DEMO=false`) |

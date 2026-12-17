@@ -1,0 +1,60 @@
+{
+  "execution": "https://github.com/banksynth-ai/banksynth-ai/actions/runs/50104236708",
+  "commit": "bace5d6",
+  "statut": "mesuré",
+  "llm_arrete_reellement": true,
+  "note": "résumé de l'artefact « preuves » de l'exécution",
+  "etapes": [
+    {
+      "service": "llm",
+      "panne": "docker stop ollama",
+      "alerte_apres_s": 12.3,
+      "pendant": {
+        "http": 200,
+        "statut": "degraded",
+        "facteurs_shap": 5,
+        "duree_s": 0.01,
+        "requete_id": "733c2ffe20224cfa"
+      },
+      "retour_normal_apres_s": 14.8,
+      "apres": {
+        "statut": "explain",
+        "route": "A",
+        "duree_s": 13.48
+      }
+    },
+    {
+      "service": "base",
+      "panne": "docker compose stop postgres",
+      "alerte_apres_s": 1.5,
+      "pendant": {
+        "http": 200,
+        "mode": "normal",
+        "enregistre": false,
+        "requete_id": "3eff769123a84421"
+      },
+      "retour_normal_apres_s": 14.8,
+      "apres": {
+        "mode": "normal",
+        "enregistre": true
+      }
+    },
+    {
+      "service": "detecteur",
+      "panne": "simulée, POST /ops/panne",
+      "alerte_apres_s": 14.8,
+      "pendant": {
+        "http": 200,
+        "mode": "degrade",
+        "version": "regles-secours-v1",
+        "revue_manuelle": true,
+        "requete_id": "b6f986236f344ec3"
+      },
+      "retour_normal_apres_s": 15.3,
+      "apres": {
+        "mode": "normal",
+        "enregistre": true
+      }
+    }
+  ]
+}
