@@ -38,6 +38,7 @@ detecteur:
 
 api:
   taille_fenetre: 2000            # dernières requêtes gardées pour les percentiles
+  fenetre_alertes_s: 300          # latences prises en compte pour les alertes
   intervalle_sante_s: 15          # surveillance en arrière-plan (0 = désactivée)
 
 explication:

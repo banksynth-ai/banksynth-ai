@@ -6,8 +6,11 @@ Indicateurs LLM : lus dans la base (llm_calls, explanations), donc conservés au
 
 from __future__ import annotations
 
+import logging
 import threading
+import time
 from collections import Counter, deque
+from datetime import UTC, datetime
 from typing import Any
 
 import numpy as np
@@ -19,12 +22,14 @@ from banksynth.models.schema_baf import preparer
 from banksynth.ops.derive import mesurer_derive
 from banksynth.ops.tables import Explanation, LlmCall
 
+journal = logging.getLogger("banksynth.alertes")
+
 
 class Mesures:
     def __init__(self, taille: int = 2000) -> None:
         self._verrou = threading.Lock()
         self._taille = taille
-        self._latences: dict[str, deque[float]] = {}
+        self._latences: dict[str, deque[tuple[float, float]]] = {}  # (instant, durée en ms)
         self._erreurs: Counter[str] = Counter()
         self._demandes: deque[dict[str, Any]] = deque(maxlen=taille)
         self._alertes: deque[bool] = deque(maxlen=taille)
@@ -36,7 +41,9 @@ class Mesures:
 
     def latence(self, route: str, duree_ms: float, erreur: bool) -> None:
         with self._verrou:
-            self._latences.setdefault(route, deque(maxlen=self._taille)).append(duree_ms)
+            self._latences.setdefault(route, deque(maxlen=self._taille)).append(
+                (time.monotonic(), duree_ms)
+            )
             if erreur:
                 self._erreurs[route] += 1
 
@@ -53,9 +60,14 @@ class Mesures:
         with self._verrou:
             setattr(self, nom, getattr(self, nom) + 1)
 
-    def latences(self) -> dict[str, dict[str, float]]:
+    def latences(self, fenetre_s: float | None = None) -> dict[str, dict[str, float]]:
+        """Percentiles par route. Avec une fenêtre, une lenteur passée cesse d'alerter."""
+        debut = -float("inf") if fenetre_s is None else time.monotonic() - fenetre_s
         with self._verrou:
-            copie = {r: (list(v), self._erreurs[r]) for r, v in self._latences.items()}
+            copie = {
+                r: ([ms for t, ms in v if t >= debut], self._erreurs[r])
+                for r, v in self._latences.items()
+            }
         return {
             r: {
                 "n": len(v),
@@ -64,6 +76,7 @@ class Mesures:
                 "erreurs_5xx": erreurs,
             }
             for r, (v, erreurs) in copie.items()
+            if v
         }
 
     def taux_alertes(self) -> tuple[int, float | None]:
@@ -176,3 +189,45 @@ def comparer_aux_seuils(
         verifier("appels_par_alerte", llm["appels_par_alerte"], seuils["appels_llm_par_alerte"],
                  "A trop souvent rejeté : revoir le prompt ou le modèle A")
     return alertes
+
+
+class JournalAlertes:
+    """Transforme les dépassements en événements : une alerte s'ouvre, puis se ferme.
+
+    Appelé par la surveillance en arrière-plan : aucune action humaine n'est nécessaire.
+    """
+
+    def __init__(self, taille: int = 200) -> None:
+        self._verrou = threading.Lock()
+        self._ouvertes: dict[str, float] = {}
+        self._evenements: deque[dict[str, Any]] = deque(maxlen=taille)
+
+    def actualiser(self, depassements: list[dict[str, Any]]) -> None:
+        actives: dict[str, dict[str, Any]] = {}
+        for d in depassements:  # « psi:velocity_4w » et « psi:income » : une seule alerte psi
+            famille = d["indicateur"].partition(":")[0]
+            if famille not in {"psi", "ks"}:
+                famille = d["indicateur"]
+            if famille not in actives or d["valeur"] > actives[famille]["valeur"]:
+                actives[famille] = d
+        with self._verrou:
+            for nom in actives.keys() - self._ouvertes.keys():
+                self._ouvertes[nom] = time.monotonic()
+                self._noter("ALERTE", nom, actives[nom])
+            for nom in self._ouvertes.keys() - actives.keys():
+                duree = round(time.monotonic() - self._ouvertes.pop(nom), 1)
+                self._noter("RETOUR_NORMAL", nom, {"duree_s": duree})
+
+    def _noter(self, type_: str, nom: str, details: dict[str, Any]) -> None:
+        evenement = {
+            "date": datetime.now(UTC).isoformat(timespec="seconds"), "type": type_,
+            **details, "indicateur": nom,
+        }
+        self._evenements.append(evenement)
+        niveau = logging.WARNING if type_ == "ALERTE" else logging.INFO
+        journal.log(niveau, "%s %s", type_, nom, extra={"champs": evenement})
+
+    def evenements(self) -> list[dict[str, Any]]:
+        """Du plus récent au plus ancien."""
+        with self._verrou:
+            return list(reversed(self._evenements))

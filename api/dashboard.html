@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BankSynth AI · Exploitation</title>
+<style>
+:root { color-scheme: light dark; --fond:#f5f5f4; --carte:#fff; --encre:#191919; --second:#666;
+  --trait:#e3e3e0; --bon:#0aac23; --attention:#fbb315; --critique:#dc3c3d; }
+@media (prefers-color-scheme: dark) { :root { --fond:#0f0f0f; --carte:#191919; --encre:#efefef;
+  --second:#9c9c9c; --trait:#333; } }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px; background:var(--fond); color:var(--encre);
+  font:15px/1.45 system-ui, sans-serif; }
+main { max-width:1100px; margin:auto; display:grid; gap:20px; }
+header { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:baseline; justify-content:space-between; }
+h1 { font-size:20px; margin:0; } h2 { font-size:15px; margin:0 0 10px; }
+.note { color:var(--second); font-size:13px; }
+.grille { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); }
+section.carte, .tuile { background:var(--carte); border:1px solid var(--trait); border-radius:8px; padding:14px 16px; }
+.tuile .nom { color:var(--second); font-size:13px; } .tuile .valeur { font-size:26px; font-weight:600; }
+.etat::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%;
+  margin-right:7px; background:var(--second); }
+.etat.ok::before { background:var(--bon); } .etat.alerte::before { background:var(--critique); border-radius:1px; }
+.defile { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:14px; }
+th { text-align:left; color:var(--second); font-weight:500; } th, td { padding:6px 10px 6px 0; border-bottom:1px solid var(--trait); }
+td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Exploitation <span id="statut" class="etat">lecture…</span></h1>
+    <span class="note">Données réelles de <code>/health</code> et <code>/metrics</code> · <span id="maj"></span></span>
+  </header>
+  <div id="tuiles" class="grille"></div>
+  <div id="services" class="grille"></div>
+  <section class="carte"><h2>Seuils dépassés</h2><div id="alertes" class="defile"></div></section>
+  <section class="carte"><h2>Journal des alertes</h2><div id="evenements" class="defile"></div></section>
+  <section class="carte"><h2>Latence par route</h2><div id="latences" class="defile"></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const nb = (v, d = 1) => v == null ? "—" : v.toLocaleString("fr-FR", { maximumFractionDigits: d });
+const pct = v => v == null ? "—" : nb(v * 100) + " %";
+// textContent partout : aucune valeur reçue n'est interprétée comme du HTML.
+function el(balise, classe, ...contenu) {
+  const e = document.createElement(balise); if (classe) e.className = classe;
+  e.append(...contenu); return e;
+}
+function tuile(nom, valeur, aide, depasse) {
+  const etat = depasse == null ? "" : depasse ? "etat alerte" : "etat ok";
+  return el("div", "tuile", el("div", "nom", nom), el("div", "valeur", valeur),
+    el("div", "note " + etat, (depasse ? "Dépassé · " : "") + aide));
+}
+function tableau(cible, colonnes, lignes, vide) {
+  if (!lignes.length) { $(cible).replaceChildren(el("span", "note", vide)); return; }
+  const n = i => colonnes[i].startsWith("#") ? "n" : "";
+  $(cible).replaceChildren(el("table", "",
+    el("thead", "", el("tr", "", ...colonnes.map((c, i) => el("th", n(i), c.replace("#", ""))))),
+    el("tbody", "", ...lignes.map(l => el("tr", "", ...l.map((v, i) => el("td", n(i), v)))))));
+}
+async function lire(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + " : " + r.status); return r.json(); }
+async function actualiser() {
+  try {
+    const [s, m] = await Promise.all([lire("health"), lire("metrics")]);
+    $("statut").textContent = s.mode_degrade ? "Mode dégradé" : "Normal";
+    $("statut").className = "etat " + (s.mode_degrade ? "alerte" : "ok");
+    $("maj").textContent = "lu à " + new Date().toLocaleTimeString("fr-FR");
+    const routes = Object.entries(m.latences), S = m.seuils, l = m.llm || {};
+    const total = routes.reduce((a, [, v]) => a + v.n, 0), err = routes.reduce((a, [, v]) => a + v.erreurs_5xx, 0);
+    const score = m.latences["POST /score"], expl = m.latences["POST /explain"];
+    const t = m.detection.taux_alertes, sup = (v, x) => v == null ? null : v > x;
+    $("tuiles").replaceChildren(
+      tuile("Requêtes mesurées", nb(total, 0), nb(err, 0) + " erreur(s) 5xx", err > 0),
+      tuile("p95 /score", score ? nb(score.p95_ms) + " ms" : "—", "seuil " + nb(S.p95_score_ms) + " ms", sup(score?.p95_ms, S.p95_score_ms)),
+      tuile("p95 /explain", expl ? nb(expl.p95_ms / 1000) + " s" : "—", "seuil " + nb(S.p95_explain_ms / 1000) + " s", sup(expl?.p95_ms, S.p95_explain_ms)),
+      tuile("Taux d'alertes", pct(t), "seuil " + pct(S.taux_alertes) + " · " + nb(m.detection.demandes, 0) + " demandes", sup(t, S.taux_alertes)),
+      tuile("Rejet du modèle A", pct(l.taux_rejet_a), "seuil " + pct(S.rejet_modele_a), sup(l.taux_rejet_a, S.rejet_modele_a)),
+      tuile("Tokens LLM", nb((l.tokens_entree || 0) + (l.tokens_sortie || 0), 0), "énergie : " + (l.kwh == null ? "à mesurer" : nb(l.kwh, 4) + " kWh"), null));
+    $("services").replaceChildren(...Object.entries(s.services).map(([nom, v]) =>
+      tuile(nom, v.etat === "ok" ? "En service" : "En panne", v.version || (v.panne_simulee ? "panne simulée" : ""), v.etat !== "ok")));
+    tableau("alertes", ["Indicateur", "#Valeur", "#Seuil", "Action"],
+      m.alertes_monitoring.map(a => [a.indicateur, nb(a.valeur, 3), nb(a.seuil, 3), a.action]), "Aucun dépassement.");
+    tableau("evenements", ["Date", "Événement", "Indicateur", "Détail"],
+      m.evenements.slice(0, 30).map(e => [new Date(e.date).toLocaleString("fr-FR"),
+        el("span", "etat " + (e.type === "ALERTE" ? "alerte" : "ok"), e.type === "ALERTE" ? "Alerte" : "Retour normal"),
+        e.indicateur, e.type === "ALERTE" ? e.action : "après " + nb(e.duree_s) + " s"]), "Aucune alerte depuis le démarrage.");
+    tableau("latences", ["Route", "#Requêtes", "#p50 (ms)", "#p95 (ms)", "#Erreurs 5xx"],
+      routes.sort((a, b) => b[1].n - a[1].n).map(([r, v]) => [r, nb(v.n, 0), nb(v.p50_ms), nb(v.p95_ms), nb(v.erreurs_5xx, 0)]), "Aucune requête.");
+  } catch (e) {
+    $("statut").textContent = "API injoignable"; $("statut").className = "etat alerte";
+  }
+}
+actualiser(); setInterval(actualiser, 5000);
+</script>
+</body>
+</html>

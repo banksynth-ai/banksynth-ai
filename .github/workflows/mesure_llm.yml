@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements-*.txt
-      - run: pip install -r requirements-m3.txt
+      - run: pip install -r requirements-m3.lock.txt
       - name: Machine
         run: |
           echo "MACHINE=GitHub Actions, $(nproc) vCPU, $(free -g | awk '/Mem/{print $2}') Go, $(lscpu | sed -n 's/^Model name: *//p')" | tee -a "$GITHUB_ENV"
