@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { generators, realVsRealC2st } from "../demo/data";
 import { Badge, C, Card, FeaturedIcon, Page, PageHead } from "../components/ui";
 import { useApp } from "../state";
+import { Empty } from "../components/ui";
 
 const ICON: Record<string, LucideIcon> = { Statistique: Sigma, GAN: Atom, VAE: BrainCircuit, Diffusion: Waves };
 const GATES = [
@@ -19,6 +20,12 @@ export default function SyntheticLab() {
   const { t, lang } = useApp();
   const en = lang === "en";
   const accepted = generators.filter((g) => g.verdict === "ACCEPTÉ").length;
+  if (generators.length === 0) return (
+    <Page>
+      <PageHead title={t("Lab synthétique", "Synthetic lab")} description={t("Contrôle qualité des fraudes synthétiques.", "Quality control of synthetic frauds.")} />
+      <Card><Empty icon={Atom} title={t("Résultats en attente", "Results pending")} text={t("Les jeux synthétiques (M2) n'ont pas encore de verdict publié. Aucun chiffre n'est affiché avant la mesure.", "The synthetic sets (M2) have no published verdict yet. No figure is shown before it is measured.")} /></Card>
+    </Page>
+  );
   return (
     <Page>
       <PageHead title={t("Lab synthétique", "Synthetic lab")} description={t("Quatre générateurs produisent des fraudes synthétiques (résultats mesurés, 5 graines). Seuls les jeux qui passent les contrôles qualité peuvent appuyer H1.", "Four generators produce synthetic frauds (measured results, 5 seeds). Only sets that pass the quality gates can support H1.")}

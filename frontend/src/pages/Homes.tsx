@@ -10,7 +10,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { ROLES, useAuth } from "../auth";
 import { Avatar, Badge, C, Card, CountUp, downloadCsv, Empty, FeaturedIcon, Page, PageHead } from "../components/ui";
-import { alerts } from "../demo/data";
+import { useAlerts, useSupervision } from "../live";
 import { useApp } from "../state";
 import { fmtDate, SEED_ANNOUNCEMENTS, SEED_COMPLAINTS, SEED_ESCALATIONS, SEED_NOTES, useCollection } from "../store";
 import type { Announcement, Complaint, Escalation, Note } from "../store";
@@ -47,6 +47,7 @@ function List({ title, action, children }: { title: string; action?: ReactNode; 
 /* ------------------------------------------------------------------ analyst */
 function AnalystHome() {
   const { t, me, decisions } = useApp();
+  const alerts = useAlerts();
   const go = useNavigate();
   const esc = useCollection<Escalation>("bs-escalations", SEED_ESCALATIONS).items.filter((e) => e.from === me.name);
   const notes = useCollection<Note>("bs-notes", SEED_NOTES).items.filter((n) => n.author === me.name);
@@ -139,11 +140,12 @@ function AuditorHome() {
 function AdminHome({ outage }: { outage: { detector: boolean; llm: boolean } }) {
   const { t, lang } = useApp();
   const { users, requests, history } = useAuth();
+  const live = useSupervision(false);
   const go = useNavigate();
   const day = history.filter((h) => Date.now() - new Date(h.at).getTime() < 86_400_000);
   const services: { name: string; icon: LucideIcon; down: boolean }[] = [
     { name: t("Détecteur", "Detector"), icon: Gauge, down: outage.detector }, { name: t("Assistant LLM", "LLM assistant"), icon: Cpu, down: outage.llm },
-    { name: "API", icon: Server, down: false }, { name: "PostgreSQL", icon: Database, down: false },
+    { name: "API", icon: Server, down: !!live && !live.reachable }, { name: t("Base de données", "Database"), icon: Database, down: live?.health?.services.base.etat === "panne" },
   ];
   const byRole = (Object.keys(ROLES) as (keyof typeof ROLES)[]).map((r) => ({ name: ROLES[r][lang], n: users.filter((u) => u.role === r).length }));
   return (

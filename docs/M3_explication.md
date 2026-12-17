@@ -67,7 +67,12 @@ Statut : **mesuré**, moyenne ± écart-type sur 5 graines.
   pour cela qu'il faut surveiller la dérive.
 - Le « rappel à 5 % FPR exact » recale le seuil sur le mois évalué. Il sert seulement à comparer E1 et E2 au
   même taux de faux positifs ; en production, on ne peut pas le faire.
-- **C'est la référence pour H1** : TabDDPM doit atteindre au moins 53,9 % (51,9 + 2 points).
+- **C'est la référence pour H1** : TabDDPM devait atteindre au moins 53,9 % (51,9 + 2 points). M2 mesure
+  −0,13 point ± 1,26 : **H1 est rejetée**, et M2 retrouve exactement notre chiffre de 51,9 %.
+- **Limite trouvée par M2** : le même modèle **sans pondération** (E1a) fait un peu mieux, 54,9 % contre 51,9 %
+  sur le mois 7, et aussi sur la validation (PR-AUC 0,182 contre 0,180). Nous gardons le modèle pondéré en
+  service, car toutes les preuves (seuil, SHAP, équité, charge) portent sur lui. Le remplacer est la première
+  amélioration à faire, avec un nouveau seuil et une nouvelle validation.
 - Les réglages (arbres, pas d'apprentissage, ratio SMOTE) ont été choisis sur le mois 6. Les chiffres du
   mois 6 sont donc un peu optimistes ; ceux du mois 7 font foi.
 
@@ -187,7 +192,8 @@ après le redémarrage. Tout se voit sur `/dashboard`.
 **Charge.** 132 requêtes par seconde, sans erreur. De 4 à 16 clients, le débit ne monte plus : un seul
 processus Python est saturé. C'est déjà environ 3 200 fois le volume prévu.
 
-**Latence des explications.** Médiane 12,8 s, p95 62,7 s : Qwen seul tient la cible, Mistral non. Solution
+**Latence des explications.** Sur trois mesures, médiane de 9 à 19 s et p95 de 40 à 74 s selon la machine. Qwen seul est proche
+de la cible de 15 s, Mistral est loin au-dessus. Solution
 proposée : calculer l'explication dès la création de l'alerte.
 
 **Rollback.** Une version volontairement cassée a été refusée par le smoke test ; la précédente est revenue en

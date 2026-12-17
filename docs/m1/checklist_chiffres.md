@@ -9,10 +9,10 @@ Statut de la vérification : ✅ vérifié (recalculé) · ⚠️ écart à corr
 | Chiffre | Valeur | Statut | Vérification |
 |---|---|---|---|
 | Taux de fraude global | 1,103 % | mesuré ✅ (EDA du 17/12) |
-| Alertes au seuil 5 % FPR, mois 6 | 6 090 | mesuré | ⏳ à reproduire avec le script LightGBM (M3) |
-| Part de vraies fraudes parmi les alertes | 12,5 % | mesuré | ⏳ idem |
+| Alertes au seuil 5 % FPR, mois 6 | 6 090 | mesuré | ✅ 6 105 avec le modèle de l'API (M3) |
+| Part de vraies fraudes parmi les alertes | 12,5 % | mesuré | ✅ 12,6 % avec le modèle de l'API (M3) |
 | Demandes par mois (mois 6) | 108 168 | mesuré ✅ (le dossier écrit ≈ 107 760) |
-| Rappel à 5 % FPR (mois 6) | ≈ 64 % | calculé | ✅ 761 ÷ 1 185 = 64 % |
+| Rappel à 5 % FPR (mois 6) | **52,9 %** | mesuré (M3, 5 graines) | ⚠️ remplace ≈ 64 %, calculé avec un taux de fraude de 1,1 % au lieu de 1,34 % |
 | Découpage | mois 0-5 / 6 / 7 | décision ✅ (lignes et taux mesurés) |
 
 ## 2. Qualité des jeux synthétiques (M1)
@@ -34,7 +34,7 @@ Statut de la vérification : ✅ vérifié (recalculé) · ⚠️ écart à corr
 | Fraudes évitées | + 142 244 € | ⚠️ 14 224 × 0,02 × 500 = **142 240 €** | calculé ; hypothèse |
 | Gain net | 279 269 € | ⚠️ recalculé **279 265 €** | calculé |
 | Coût année 1 | 160 000 € | ✅ 120 k + 40 k | hypothèse |
-| ROI central | +75 % | ✅ +74,5 % arrondi | calculé |
+| ROI central | +75 % | ⚠️ +74,5 % supposait H1 vraie ; avec les mesures : **−28,7 %** (`business.md`, section 10) | calculé |
 | Délai de retour | 6 mois | ✅ 6,0 mois | calculé |
 | ROI pessimiste | −64 % | ✅ −63,7 % | calculé |
 | ROI optimiste | +310 % | ✅ | calculé |

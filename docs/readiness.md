@@ -15,9 +15,9 @@ lente sur processeur : la cible de 15 s n'est pas tenue pour les cas transmis à
 | Succès de `/score` | ≥ 99,5 % | 100 % (15 878 requêtes) | 2 × 60 s | `charge.json` | ✅ |
 | p95 de `/score`, 4 clients | < 500 ms | 44 ms | 60 s | `charge.json` | ✅ |
 | p95 de `/score`, 16 clients | < 500 ms | 155 ms | 60 s | `charge.json` | ✅ |
-| p95 de `/explain` | < 15 s | **62,7 s** (médiane 12,8 s) | 30 alertes | `explain_llm.json` | ❌ |
-| Rejet du modèle A | < 35 % | 26,7 % | 30 alertes | `explain_llm.json` | ✅ |
-| Appels LLM par alerte | < 1,3 | 1,27 | 30 alertes | `explain_llm.json` | ✅ |
+| p95 de `/explain` | < 15 s | **40 à 74 s** (médiane 9 à 19 s) | 3 × 30 alertes | `explain_llm_repetitions.json` | ❌ |
+| Rejet du modèle A | < 35 % | 27 à 30 % | 3 × 30 alertes | `explain_llm_repetitions.json` | ✅ |
+| Appels LLM par alerte | ≤ 1,3 | 1,27 à 1,30 (à la limite) | 3 × 30 alertes | `explain_llm_repetitions.json` | ✅ |
 | Détection d'une panne | < 1 min | 1,5 à 14,8 s | 3 pannes | `incident.json` | ✅ |
 | Reprise après rétablissement | < 1 min | 14,8 à 15,3 s | 3 pannes | `incident.json` | ✅ |
 | Rollback automatique | réussi, sans perte | 6,9 s, alertes conservées | 1 essai | `rollback.txt` | ✅ |
@@ -26,7 +26,8 @@ lente sur processeur : la cible de 15 s n'est pas tenue pour les cas transmis à
 | Authentification de `/score` et `/explain` | présente | **absente**, ports limités à `127.0.0.1` | — | `docker-compose.yml` | ⚠️ |
 
 Les preuves sont dans `experiments/m3/` et `experiments/m3/preuves/`. Pour les refaire : onglet Actions du
-dépôt, workflows « Preuves d'exploitation » et « Mesure LLM ».
+dépôt, workflows « Preuves d'exploitation » et « Mesure LLM ». Le rollback a été cassé dans `main` le 17/12 par une
+fusion (ligne `image:` perdue), puis réparé ; un test vérifie maintenant cette ligne.
 
 Statut : **mesuré**, sur une machine GitHub (4 vCPU, 15 Go, sans GPU). Les demandes sont factices ; les
 latences dépendent de la machine.
@@ -39,8 +40,8 @@ latences dépendent de la machine.
   1,7 cœur sur 4, car elle n'a qu'un processus. PostgreSQL est presque inactif.
 - Pour aller plus loin : plusieurs processus ou conteneurs. Il faudra d'abord sortir de la mémoire les
   latences, la dérive et les disjoncteurs (par exemple vers Redis ou Prometheus).
-- Le vrai goulot est le LLM : environ 12 s par alerte simple, 60 s si Mistral intervient. À 5 % d'alertes,
-  soit 7 à 8 par heure, une machine suffit (**calculé** : moins de 5 minutes de calcul par heure).
+- Le vrai goulot est le LLM : environ 10 à 20 s par alerte simple, 40 à 75 s si Mistral intervient. À 5 % d'alertes,
+  soit 7 à 8 par heure, une machine suffit (**calculé** : moins de 10 minutes de calcul par heure, même si Mistral intervient chaque fois).
 
 ## Trois actions restantes
 

@@ -76,3 +76,19 @@ Le gain de rappel (0,5 à 3 pts) et la perte moyenne par fraude (300 à 800 €)
 2. Seuil de rentabilité du VPS : recalculer (231 517 vs ≈ 222 240 à partir des mêmes entrées).
 3. Pessimiste : −63,7 % arrondi en −64 %, OK ; le dossier doit l'écrire.
 4. Toute hypothèse du tableau de chiffres doit porter son statut (règle « Définition de terminé », section 04).
+
+## 10. Mise à jour avec les mesures de l'équipe (17/12/2026, à valider par M1)
+
+| Grandeur | Valeur ci-dessus | Valeur mesurée ou recalculée | Source |
+|---|---|---|---|
+| Rappel à 5 % FPR, mois 6 | ≈ 64 % (calculé) | **52,9 %** (mesuré, 5 graines) ; 51,9 % sur le mois 7 | `experiments/m3/resume.csv` |
+| Taux de fraude du mois 6 | 1,1 % (hypothèse) | **1,34 %** (mesuré) | `docs/m1/resultats_eda_gates.md` |
+| Fraudes par an | 14 220 | **≈ 16 540** (calculé : 11 029 fraudes ÷ 8 mois × 12) | idem |
+| Gain de rappel dû aux fraudes synthétiques | +2 pts (hypothèse H1) | **0** : H1 rejetée, −0,13 pt ± 1,26 (mesuré) | `experiments/j1/summary.md` |
+| Alertes avec explication vérifiée | 100 % | **83,3 %** (mesuré) | `experiments/llm_summary.csv` |
+| Gain net par an | 279 265 € | **114 142 €** (calculé) | `reports/RAPPORT_FINAL.md`, section 7 |
+| ROI année 1 | +74,5 % | **−28,7 %** (calculé) | idem |
+| ROI sur 3 ans | +249 % | **+42,7 %** (calculé) | idem |
+
+Le nombre de fraudes par an ne change plus le ROI, puisque le gain de rappel mesuré est nul. Le point à
+mesurer en pilote est le temps gagné par alerte : il faut 4 minutes pour rentabiliser la première année.

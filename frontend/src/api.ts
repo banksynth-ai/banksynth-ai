@@ -61,7 +61,7 @@ function fromApiExplanation(alertId: string, r: ApiExplanation): Explanation {
 
 export async function getAlerts(): Promise<Alert[]> {
   if (DEMO) return demoAlerts;
-  const rows = await http<ApiAlert[]>("/alerts");
+  const rows = await http<ApiAlert[]>("/alerts?limite=200");
   return rows.map(fromApiAlert);
 }
 

@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowRight, Ban, Bot, Download, FileWarning, Gavel, NotebookPen, Radar, ShieldAlert } from "lucide-react";
-import { activity, alerts, alertsDaily, alertsMonthly, routeMix, sparks } from "../demo/data";
+import { DEMO } from "../api";
+import { activity, alertsDaily, alertsMonthly, routeMix as demoRoutes, sparks } from "../demo/data";
+import { useAlerts, useSupervision } from "../live";
 import { Avatar, Badge, ButtonGroup, C, Card, downloadCsv, FeaturedIcon, Metric, Page, PageHead, ScoreBar } from "../components/ui";
 import { CATEGORY } from "../i18n";
 import { useApp } from "../state";
@@ -17,9 +19,17 @@ const FEED_TONE = { explain: "brand", refused: "error", decision: "success", esc
 export default function Dashboard() {
   const [range, setRange] = useState<"12m" | "30d" | "7d">("30d");
   const go = useNavigate();
-  const { toast, decisions, t, lang, me, log, team } = useApp();
+  const { toast, decisions, t, lang, me, log, team, audit } = useApp();
+  const alerts = useAlerts();
+  const metrics = useSupervision()?.metrics;
+  // API mode: routes counted in the database. Demo mode: example figures (the header says so).
+  const routes = metrics?.llm?.routes ?? {};
+  const nRoutes = Object.values(routes).reduce((a, n) => a + n, 0);
+  const ROUTES = [["A", "Modèle A validé", "Model A accepted", "#1D4ED8"], ["B", "Après passage à B", "After model B", "#6090FA"], ["rules", "Règles (sans LLM)", "Rules (no LLM)", "#12B76A"], ["none", "Sans LLM (dégradé)", "No LLM (degraded)", "#F79009"]] as const;
+  const routeMix = DEMO ? demoRoutes : ROUTES.filter(([k]) => routes[k]).map(([k, name, en, color]) => ({ name, en, color, value: Math.round((routes[k] / nRoutes) * 100) }));
+  const bins = useMemo(() => Array.from({ length: 10 }, (_, i) => ({ day: `${(i / 10).toFixed(1)}–${((i + 1) / 10).toFixed(1)}`, alerts: alerts.filter((a) => Math.min(9, Math.floor(a.score * 10)) === i).length })), [alerts]);
   const series = range === "12m" ? alertsMonthly : range === "30d" ? alertsDaily : alertsDaily.slice(-7);
-  const recent = useMemo(() => [...alerts].sort((a, b) => b.score - a.score).slice(0, 6), []);
+  const recent = useMemo(() => [...alerts].sort((a, b) => b.score - a.score).slice(0, 6), [alerts]);
   const ago = (m: number) => (m < 60 ? t(`il y a ${m} min`, `${m} min ago`) : t(`il y a ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`));
   const { items: anns } = useCollection<Announcement>("bs-announcements", SEED_ANNOUNCEMENTS);
   const pinned = anns.filter((a) => a.pinned);
@@ -48,13 +58,32 @@ export default function Dashboard() {
       ))}
 
       <div className="grid g-4 mb">
-        <Metric id="m1" title={t("Alertes ce mois", "Alerts this month")} value={6090} trend={4.2} good="down" spark={sparks.alerts} sparkColor={C.brand} trendLabel={t("vs mois dernier", "vs last month")} />
-        <Metric id="m2" title={t("Vraies fraudes parmi les alertes", "True frauds among alerts")} value={12.5} decimals={1} suffix=" %" trend={1.8} spark={sparks.precision} trendLabel={t("vs mois dernier", "vs last month")} />
-        <Metric id="m3" title={t("Conformité de la cascade (J2)", "Cascade compliance (J2)")} value={83.3} decimals={1} suffix=" %" trend={92.4} spark={sparks.verified} trendLabel={t("vs petit modèle seul", "vs small model alone")} />
-        <Metric id="m4" title={t("Latence médiane (J2, CPU)", "Median latency (J2, CPU)")} value={10.6} decimals={1} suffix=" s" trend={-62.5} good="down" spark={sparks.latency} trendLabel={t("vs grand modèle seul", "vs large model alone")} />
+        {DEMO
+          ? <Metric id="m1" title={t("Alertes ce mois", "Alerts this month")} value={6090} trend={4.2} good="down" spark={sparks.alerts} sparkColor={C.brand} trendLabel={t("vs mois dernier", "vs last month")} />
+          : <Metric id="m1" title={t("Alertes, mois 6 complet (mesuré)", "Alerts, full month 6 (measured)")} value={6105} />}
+        {DEMO
+          ? <Metric id="m2" title={t("Vraies fraudes parmi les alertes", "True frauds among alerts")} value={12.5} decimals={1} suffix=" %" trend={1.8} spark={sparks.precision} trendLabel={t("vs mois dernier", "vs last month")} />
+          : <Metric id="m2" title={t("Vraies fraudes parmi ces alertes", "True frauds among these alerts")} value={12.6} decimals={1} suffix=" %" />}
+        <Metric id="m3" title={t("Conformité de la cascade (J2)", "Cascade compliance (J2)")} value={83.3} decimals={1} suffix=" %" trend={92.4} spark={DEMO ? sparks.verified : undefined} trendLabel={t("vs petit modèle seul", "vs small model alone")} />
+        <Metric id="m4" title={t("Latence médiane (J2, CPU)", "Median latency (J2, CPU)")} value={10.6} decimals={1} suffix=" s" trend={-62.5} good="down" spark={DEMO ? sparks.latency : undefined} trendLabel={t("vs grand modèle seul", "vs large model alone")} />
       </div>
 
       <div className="grid g-2-1 mb">
+        {!DEMO ? (
+          <Card title={t("Alertes récentes par score", "Recent alerts by score")} description={t(`${alerts.length} dernières alertes enregistrées par l'API.`, `Last ${alerts.length} alerts stored by the API.`)}>
+            <div className="card-body">
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={bins} margin={{ left: -12, right: 8, top: 8 }}>
+                  <CartesianGrid vertical={false} stroke={C.grid} />
+                  <XAxis dataKey="day" tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
+                  <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid var(--border)", background: "var(--surface)" }} />
+                  <Bar dataKey="alerts" name={t("Alertes", "Alerts")} fill={C.brand} radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+        ) : (
         <Card title={t("Volume d'alertes", "Alert volume")} description={t("Alertes émises au seuil de 5 % de faux positifs, et fraudes confirmées par les analystes.", "Alerts raised at a 5% false positive rate, and frauds confirmed by analysts.")}
           actions={<ButtonGroup size="sm" value={range} onChange={setRange} options={[{ value: "12m", label: t("12 mois", "12 months") }, { value: "30d", label: t("30 jours", "30 days") }, { value: "7d", label: t("7 jours", "7 days") }]} />}>
           <div className="card-body">
@@ -75,9 +104,10 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
         </Card>
+        )}
 
         <Card title={t("Parcours des explications", "Where explanations end")} description={t("Où se termine chaque explication dans la cascade.", "Where each explanation ends in the cascade.")}>
-          <div className="card-body">
+          {routeMix.length === 0 ? <p className="muted t-sm card-body">{t("Aucune explication demandée pour l'instant.", "No explanation requested yet.")}</p> : <div className="card-body">
             <div style={{ position: "relative", height: 200 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -88,7 +118,7 @@ export default function Dashboard() {
                 </PieChart>
               </ResponsiveContainer>
               <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", textAlign: "center", pointerEvents: "none" }}>
-                <div><div style={{ fontSize: 24, fontWeight: 600 }}>79 %</div><div className="muted t-xs">{t("sans correction", "no correction")}</div></div>
+                <div><div style={{ fontSize: 24, fontWeight: 600 }}>{routeMix.filter((r) => r.name.startsWith("Modèle A") || r.name.startsWith("Règles")).reduce((a, r) => a + r.value, 0)} %</div><div className="muted t-xs">{t("sans correction", "no correction")}</div></div>
               </div>
             </div>
             <ul className="feed" style={{ marginTop: 12 }}>
@@ -99,7 +129,7 @@ export default function Dashboard() {
                 </li>
               ))}
             </ul>
-          </div>
+          </div>}
         </Card>
       </div>
 
@@ -130,7 +160,14 @@ export default function Dashboard() {
         <Card title={t("Activité de l'équipe", "Team activity")} actions={<button className="btn sm ghost" onClick={() => go("/audit")}>{t("Journal", "Log")}</button>}>
           <div className="card-body" style={{ paddingTop: 8 }}>
             <ul className="feed">
-              {activity.map((e) => (
+              {!DEMO && audit.length === 0 && <li className="muted t-sm">{t("Aucune action enregistrée.", "No action recorded.")}</li>}
+              {!DEMO && audit.slice(0, 6).map((e) => (
+                <li key={e.id}>
+                  <Avatar name={e.actor} size="sm" tone="brand" />
+                  <div><span className="who">{e.actor}</span> <span className="muted">{e.action} · {e.target}</span><time>{e.time}</time></div>
+                </li>
+              ))}
+              {DEMO && activity.map((e) => (
                 <li key={e.fr}>
                   {isMember(e.who) ? <Avatar name={e.who} size="sm" tone="brand" /> : <FeaturedIcon icon={FEED_ICON[e.kind as keyof typeof FEED_ICON]} tone={FEED_TONE[e.kind as keyof typeof FEED_TONE]} />}
                   <div><span className="who">{lang === "en" ? ({ "Règles": "Rules", Membre: "Member" } as Record<string, string>)[e.who] ?? e.who.replace("Membre", "Member") : e.who}</span> <span className="muted">{lang === "en" ? e.en : e.fr}</span><time>{ago(e.when)}</time></div>

@@ -33,6 +33,7 @@ docs/*
 !docs/deploiement_vps.md
 !docs/runbook.md
 !docs/readiness.md
+!docs/contributions.md
 *_log.txt
 
 # LLM benchmark

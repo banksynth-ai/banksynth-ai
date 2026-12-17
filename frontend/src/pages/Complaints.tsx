@@ -7,7 +7,7 @@ import { MessageSquareWarning, Pencil, Plus, Search, Trash2, X } from "lucide-re
 import { useAuth } from "../auth";
 import { Badge, ButtonGroup, Card, CountUp, Empty, FeaturedIcon, Page, PageHead } from "../components/ui";
 import type { Tone } from "../components/ui";
-import { alerts } from "../demo/data";
+import { useAlerts } from "../live";
 import { useApp, logLocal, notifyLocal } from "../state";
 import { fmtDate, SEED_COMPLAINTS, useCollection } from "../store";
 import type { Complaint, ComplaintStatus } from "../store";
@@ -26,6 +26,7 @@ const EMPTY: Draft = { alertId: "T01", customer: "", channel: "telephone", reaso
 
 function ComplaintForm({ initial, full, onClose, onSave }: { initial: Draft; full: boolean; onClose: () => void; onSave: (d: Draft) => void }) {
   const { t, lang } = useApp();
+  const alerts = useAlerts();
   const { directory } = useAuth();
   const owners = directory.filter((c) => c.role === "supervisor" || c.role === "analyst");
   const [d, setD] = useState<Draft>(initial);

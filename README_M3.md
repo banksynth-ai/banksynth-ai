@@ -96,9 +96,9 @@ Statut : **mesuré**, moyenne ± écart-type sur 5 graines.
 |---|---|---|
 | Alertes sur le mois 6 (modèle de l'API) | 6 105, dont 12,6 % de vraies fraudes (dossier : 6 090 et 12,5 %) | mesuré |
 | p95 de `/score`, 2 000 demandes, Docker sur PC | 49 ms (mois 6) et 84 ms (mois 7) ; objectif 500 ms | mesuré |
-| `/explain`, 30 alertes factices, GitHub 4 vCPU sans GPU | médiane 12,8 s, p95 **62,7 s** ; **cible de 15 s non atteinte** | mesuré |
-| dont Qwen 1.5B seul accepté (22 alertes sur 30) | p95 d'un appel à A : 13,8 s | mesuré |
-| dont passage par Mistral 7B (8 alertes sur 30) | p95 d'un appel à B : 55,7 s | mesuré |
+| `/explain`, 30 alertes factices, 3 mesures, GitHub 4 vCPU sans GPU | médiane 9 à 19 s, p95 **40 à 74 s** ; **cible de 15 s non atteinte** | mesuré |
+| dont appels à Qwen 1.5B | p95 de 10 à 22 s | mesuré |
+| dont appels à Mistral 7B (8 ou 9 alertes sur 30) | p95 de 35 à 59 s | mesuré |
 | Premier essai, avant d'indiquer la règle des deux sens à Qwen | rejet de A 80 %, p95 77 s (autre mélange d'alertes) | mesuré |
 | Charge de `/score`, 4 puis 16 clients | 132 req/s, p95 44 puis 155 ms, 0 erreur | mesuré |
 | Énergie de `/explain` (kWh) | | **à mesurer** ; voir le banc d'essai de M4 |
@@ -208,7 +208,7 @@ disque.
 
 ## 9. Ce qu'il te reste à faire
 
-1. **Décider avec M4 d'un calcul de l'explication en arrière-plan** : le p95 de `/explain` est de 62,7 s
+1. **Décider avec M4 d'un calcul de l'explication en arrière-plan** : le p95 de `/explain` va de 40 à 74 s
    pour une cible de 15 s (voir `docs/readiness.md`). Le VPS est **optionnel** : les consignes ECE
    n'imposent ni achat cloud ni déploiement public. Son guide reste dans `docs/deploiement_vps.md`.
 2. **Relire le code** et `docs/M3_explication.md` : tu dois pouvoir tout défendre à l'oral.
@@ -218,9 +218,11 @@ disque.
    juste sous la référence (2,775 contre 2,812). Un générateur parfait pourrait donc être rejeté.
 4. **Prévenir M1** : le taux de fraude du mois 6 est de 1,34 % (pas 1,1 %) et le rappel de 53 % (pas
    64 %). Les 64 %, 107 760 demandes et 14 224 fraudes par an du dossier sont à recalculer.
-5. **Prévenir M2** : H1 se juge contre E1, soit 51,9 % sur le mois 7. Il faut donc au moins 53,9 %.
-   Garder les mêmes hyperparamètres et le même protocole de seuil.
+5. **H1 est tranchée (M2)** : rejetée. Sur le mois 7, TabDDPM fait −0,13 point ± 1,26 face à notre E1.
+   M2 retrouve exactement notre E1 (51,9 %, PR-AUC 0,217) ; **sans pondération** (E1a), il obtient 54,9 % et
+   0,219. Voir `docs/M3_explication.md`, section 1.
 6. **Voir avec M4** : la déduction de catégorie (section 8, point 6), l'énergie (`llm_calls.kwh` est vide)
    et le format attendu par l'interface.
-7. **Brancher** les vrais générateurs (M2) à la place du bouchon, quand ils seront prêts.
+7. **`/generate`** garde un générateur bouchon : les vrais générateurs de M2 tournent hors ligne
+   (`scripts/run_j1.py`), et aucun jeu n'est accepté par toutes les gates.
 8. **Ne pas relancer** `m3_entrainer.py test` après un changement du modèle.
