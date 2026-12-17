@@ -22,7 +22,7 @@ set "PY="
 for %%P in ("%USERPROFILE%\anaconda3\python.exe" "%USERPROFILE%\miniforge3\python.exe") do (if not defined PY if exist "%%~P" set "PY=%%~P")
 if not defined PY set "PY=python"
 if exist ".venv-win\Scripts\python.exe" set "PY=.venv-win\Scripts\python.exe"
-"%PY%" -c "import fastapi, sqlalchemy, lightgbm, psycopg" 2>nul
+"%PY%" -c "import fastapi, sqlalchemy, lightgbm, psycopg, sklearn, scipy" 2>nul
 if errorlevel 1 (
   echo Installation des dependances de l'API dans .venv-win ^(une seule fois, quelques minutes^)...
   "%PY%" -m venv .venv-win || goto :pyfail
