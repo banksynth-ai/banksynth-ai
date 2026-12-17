@@ -59,3 +59,35 @@ def test_good_independent_sample_is_accepted(halves):
     names = {g.name: g.passed for g in report.gates}
     assert names["validite"] and names["realisme"] and names["confidentialite"]
     assert list(report.to_frame().columns) == ["gate", "value", "threshold", "passed", "detail"]
+
+
+def test_utility_requires_gain_above_seed_spread():
+    from banksynth.synthetic.gates import utility
+
+    with_s = [0.60, 0.61, 0.62, 0.63, 0.60]
+    base = [0.50, 0.51, 0.49, 0.52, 0.50]
+    assert utility(with_s, base).passed
+    assert not utility(base, with_s).passed
+
+
+def test_utility_needs_two_seeds():
+    from banksynth.synthetic.gates import utility
+
+    with pytest.raises(ValueError):
+        utility([0.6], [0.5])
+
+
+def test_equity_threshold():
+    from banksynth.synthetic.gates import equity
+
+    assert equity(0.33).passed
+    assert not equity(0.30).passed
+
+
+def test_calibration_split_uses_months_0_to_5_and_6_only():
+    from banksynth.synthetic.gates import calibration_split
+
+    df = pd.DataFrame({"month": [0, 3, 5, 6, 7, 7], "x": range(6)})
+    real_a, real_b = calibration_split(df)
+    assert sorted(real_a["month"].unique()) == [0, 3, 5]
+    assert sorted(real_b["month"].unique()) == [6]

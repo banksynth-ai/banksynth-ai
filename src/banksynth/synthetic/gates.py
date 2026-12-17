@@ -1,17 +1,19 @@
 """Quality gates (M1): a synthetic fraud set is used only if every gate passes.
 
-Gates, as written in the dossier (section 08):
-- validity   : every row has valid types, bounds and categories (100 % required);
-- fidelity   : KS and Wasserstein per numeric column, and correlation gap, must stay
-               within 1.5 x the gap between two real halves (real vs real);
-- realism    : a classifier real-vs-synthetic must reach AUC <= 0.65;
-- diversity  : duplicates < 1 % and every category present;
-- privacy    : no exact copy of a real row, and the median distance to the closest real
-               row (DCR) must be at least the real-vs-real DCR.
+Gates, as written in the dossier (section 10 and the table of section 08):
+- validity     : every row has valid types, bounds and categories (100 % required);
+- fidelity     : KS, Wasserstein and correlation gap must stay within 1.5 x the gap between
+                 the calibration real samples (months 0-5 vs month 6);
+- realism      : a classifier real-vs-synthetic must reach AUC <= 0.65;
+- diversity    : duplicates < 1 % and every category present;
+- privacy      : no exact copy of a real row, and the median distance to the closest real
+                 row (DCR) must be at least the real-vs-real DCR;
+- utility      : gain in recall at 5 % FPR from adding synthetic frauds (TSTR-style protocol)
+                 must exceed the standard deviation across seeds;
+- equity       : FPR ratio across age bands of the LightGBM detector >= 0.33.
 
-The thresholds are calibrated on real data only (split A vs split B of the training months),
-so a synthetic set is accepted if it is about as close to the real data as the two real halves
-are to each other.
+Calibration (dossier section 08): real_a = months 0-5 (training), real_b = month 6
+(validation). Month 7 is never used by a gate.
 """
 
 from __future__ import annotations
@@ -166,6 +168,44 @@ def privacy(
         "confidentialite", dcr_syn, f">= DCR reel-reel ({dcr_ref:.3f}) et zero copie",
         passed, f"copies exactes : {copies}",
     )
+
+
+EQUITY_RATIO_MIN = 0.33
+
+
+def utility(recall_with_synthetic: list[float], recall_baseline: list[float]) -> Gate:
+    """Mean recall gain over seeds, compared to the seed-to-seed standard deviation.
+
+    Inputs are recall values at 5 % FPR, one per seed, for the detector trained with and
+    without the accepted synthetic frauds (same seeds, same data, same threshold).
+    """
+    with_s = np.asarray(recall_with_synthetic, dtype=float)
+    base = np.asarray(recall_baseline, dtype=float)
+    if len(with_s) < 2 or len(with_s) != len(base):
+        raise ValueError("au moins 2 graines, et autant de valeurs avec et sans synthetique")
+    gain = float(with_s.mean() - base.mean())
+    spread = float(with_s.std(ddof=1))
+    return Gate(
+        "utilite", gain, f"> ecart-type entre graines ({spread:.4f})", gain > spread,
+        f"rappel moyen : {with_s.mean():.4f} avec / {base.mean():.4f} sans",
+    )
+
+
+def equity(fpr_ratio: float, minimum: float = EQUITY_RATIO_MIN) -> Gate:
+    """FPR ratio across age bands of the detector, from the fairness analysis (not computed here)."""
+    return Gate(
+        "equite", float(fpr_ratio), f">= {minimum}", float(fpr_ratio) >= minimum,
+        "ratio FPR par tranche d'age (min/max), calcule par M3",
+    )
+
+
+def calibration_split(df: pd.DataFrame, month_col: str = "month") -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (months 0-5, month 6). Month 7 is excluded on purpose."""
+    real_a = df[df[month_col].between(0, 5)]
+    real_b = df[df[month_col] == 6]
+    if real_a.empty or real_b.empty:
+        raise ValueError("calibration impossible : il faut des lignes des mois 0-5 et du mois 6")
+    return real_a, real_b
 
 
 def evaluate(
