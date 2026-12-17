@@ -10,7 +10,7 @@ import logging
 import threading
 import time
 from collections import Counter, deque
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session
 from banksynth.models.schema_baf import preparer
 from banksynth.ops.derive import mesurer_derive
 from banksynth.ops.tables import Explanation, LlmCall
+
+UTC = timezone.utc  # datetime.UTC n'existe qu'à partir de Python 3.11 (le projet accepte 3.10)
 
 journal = logging.getLogger("banksynth.alertes")
 
