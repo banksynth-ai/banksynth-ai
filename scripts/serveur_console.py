@@ -74,7 +74,7 @@ class Console(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, format: str, *args) -> None:  # noqa: A002
-        if "/api/" in (args[0] if args else ""):
+        if args and "/api/" in str(args[0]):
             return  # les appels d'API sont déjà journalisés par uvicorn
         super().log_message(format, *args)
 

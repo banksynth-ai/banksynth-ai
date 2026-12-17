@@ -35,11 +35,14 @@ REM ---- Base de donnees
 if not defined BANKSYNTH_DATABASE_URL (
   docker info >nul 2>&1
   if not errorlevel 1 (
-    echo Docker detecte : demarrage de PostgreSQL et de la boite mail de test Mailpit...
-    docker compose up -d postgres mailpit
+    echo Docker detecte : demarrage de la boite mail de test Mailpit puis de PostgreSQL...
+    docker compose up -d mailpit
+    if not errorlevel 1 set "MAILPIT=1"
+    docker compose up -d postgres
     if not errorlevel 1 (
       set "BANKSYNTH_DATABASE_URL=postgresql+psycopg://banksynth:%POSTGRES_PASSWORD%@127.0.0.1:%PORT_POSTGRES%/banksynth"
-      set "MAILPIT=1"
+    ) else (
+      echo PostgreSQL n'a pas demarre ^(port %PORT_POSTGRES% occupe ou interdit ?^) : mettez PORT_POSTGRES=5433 dans .env. Base SQLite en attendant.
     )
   ) else (
     echo Docker n'est pas demarre : base SQLite. Ouvrez Docker Desktop puis relancez pour PostgreSQL.
