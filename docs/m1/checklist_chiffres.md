@@ -8,12 +8,12 @@ Statut de la vérification : ✅ vérifié (recalculé) · ⚠️ écart à corr
 
 | Chiffre | Valeur | Statut | Vérification |
 |---|---|---|---|
-| Taux de fraude à l'ouverture de compte | ≈ 1,1 % | hypothèse | ⏳ EDA sur `Base.csv` (mois 0-5) |
+| Taux de fraude global | 1,103 % | mesuré ✅ (EDA du 17/12) |
 | Alertes au seuil 5 % FPR, mois 6 | 6 090 | mesuré | ⏳ à reproduire avec le script LightGBM (M3) |
 | Part de vraies fraudes parmi les alertes | 12,5 % | mesuré | ⏳ idem |
-| Demandes par mois | ≈ 107 760 | calculé | ✅ ≈ 1 185 fraudes ÷ 1,1 % ≈ 107 800 (cohérent) ; dépend du taux 1,1 % |
+| Demandes par mois (mois 6) | 108 168 | mesuré ✅ (le dossier écrit ≈ 107 760) |
 | Rappel à 5 % FPR (mois 6) | ≈ 64 % | calculé | ✅ 761 ÷ 1 185 = 64 % |
-| Découpage | mois 0-5 / 6 / 7 | décision | ⏳ confirmé par `prepare_data.py` |
+| Découpage | mois 0-5 / 6 / 7 | décision ✅ (lignes et taux mesurés) |
 
 ## 2. Qualité des jeux synthétiques (M1)
 
