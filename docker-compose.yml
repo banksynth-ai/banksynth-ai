@@ -55,6 +55,8 @@ services:
     image: axllent/mailpit:latest
     ports:
       - "127.0.0.1:${PORT_MAILPIT:-8025}:8025"
+      # SMTP ouvert sur la machine aussi : lancer_app.bat (API hors Docker) envoie ici
+      - "127.0.0.1:${PORT_MAILPIT_SMTP:-1025}:1025"
     restart: unless-stopped
 
   # pg_dump au démarrage puis toutes les 24 h, 7 sauvegardes gardées dans ./sauvegardes

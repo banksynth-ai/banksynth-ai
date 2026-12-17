@@ -35,10 +35,20 @@ REM ---- Base de donnees
 if not defined BANKSYNTH_DATABASE_URL (
   docker info >nul 2>&1
   if not errorlevel 1 (
-    echo Docker detecte : demarrage de PostgreSQL...
-    docker compose up -d postgres >nul 2>&1
-    if not errorlevel 1 set "BANKSYNTH_DATABASE_URL=postgresql+psycopg://banksynth:%POSTGRES_PASSWORD%@127.0.0.1:%PORT_POSTGRES%/banksynth"
+    echo Docker detecte : demarrage de PostgreSQL et de la boite mail de test Mailpit...
+    docker compose up -d postgres mailpit
+    if not errorlevel 1 (
+      set "BANKSYNTH_DATABASE_URL=postgresql+psycopg://banksynth:%POSTGRES_PASSWORD%@127.0.0.1:%PORT_POSTGRES%/banksynth"
+      set "MAILPIT=1"
+    )
+  ) else (
+    echo Docker n'est pas demarre : base SQLite. Ouvrez Docker Desktop puis relancez pour PostgreSQL.
   )
+)
+REM Sans Gmail dans .env mais avec Docker : les emails arrivent dans Mailpit (http://localhost:8025)
+if not defined BANKSYNTH_SMTP_HOST if defined MAILPIT (
+  set "BANKSYNTH_SMTP_HOST=127.0.0.1"
+  set "BANKSYNTH_SMTP_PORT=1025"
 )
 if not defined BANKSYNTH_DATABASE_URL set "BANKSYNTH_DATABASE_URL=sqlite:///banksynth.db"
 if not defined BANKSYNTH_OLLAMA_URL set "BANKSYNTH_OLLAMA_URL=http://localhost:11434"
@@ -48,7 +58,9 @@ set "PYTHONPATH=%~dp0src;%~dp0"
 
 echo.
 echo Base de donnees : %BANKSYNTH_DATABASE_URL:banksynth_dev=*****%
-if defined BANKSYNTH_SMTP_HOST (echo Emails         : envoyes par %BANKSYNTH_SMTP_HOST%) else (echo Emails         : SMTP non regle, emails traces mais non envoyes ^(voir README^))
+if defined MAILPIT if "%BANKSYNTH_SMTP_HOST%"=="127.0.0.1" (echo Emails         : boite de test Mailpit, a lire sur http://localhost:8025)
+if defined BANKSYNTH_SMTP_HOST if not "%BANKSYNTH_SMTP_HOST%"=="127.0.0.1" (echo Emails         : envoyes par %BANKSYNTH_SMTP_HOST%)
+if not defined BANKSYNTH_SMTP_HOST (echo Emails         : SMTP non regle, emails traces mais non envoyes ^(voir README^))
 echo.
 
 REM ---- Console compilee en mode API
