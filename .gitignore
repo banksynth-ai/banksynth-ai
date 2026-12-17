@@ -31,6 +31,8 @@ kaggle.json
 docs/*
 !docs/M3_explication.md
 !docs/deploiement_vps.md
+!docs/runbook.md
+!docs/readiness.md
 *_log.txt
 
 # LLM benchmark

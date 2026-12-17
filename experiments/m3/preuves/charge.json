@@ -1,0 +1,47 @@
+{
+  "execution": "https://github.com/banksynth-ai/banksynth-ai/actions/runs/50104236708",
+  "commit": "bace5d6",
+  "statut": "mesuré",
+  "demandes": "factices",
+  "machine": "GitHub Actions, 4 vCPU, 15 Go, AMD EPYC 9V74 80-Core Processor",
+  "cpu": 4,
+  "client": "sur la même machine que l'API",
+  "objectif_p95_ms": 500,
+  "paliers": [
+    {
+      "clients": 4,
+      "duree_s": 60.0,
+      "requetes": 7969,
+      "debit_req_s": 132.8,
+      "erreurs": 0,
+      "taux_succes": 1.0,
+      "p50_ms": 28.7,
+      "p95_ms": 44.2,
+      "p99_ms": 49.5,
+      "ressources_mi_parcours": {
+        "banksynth-api-1": "173.85% CPU, 167.9MiB / 15.61GiB",
+        "banksynth-postgres-1": "0.09% CPU, 25.88MiB / 15.61GiB"
+      }
+    },
+    {
+      "clients": 16,
+      "duree_s": 60.0,
+      "requetes": 7909,
+      "debit_req_s": 131.8,
+      "erreurs": 0,
+      "taux_succes": 1.0,
+      "p50_ms": 117.6,
+      "p95_ms": 154.5,
+      "p99_ms": 224.3,
+      "ressources_mi_parcours": {
+        "banksynth-api-1": "173.47% CPU, 170.8MiB / 15.61GiB",
+        "banksynth-postgres-1": "0.17% CPU, 27.99MiB / 15.61GiB"
+      }
+    }
+  ],
+  "marge_sur_volume_moyen": {
+    "statut": "calculé",
+    "demandes_par_heure": 148,
+    "facteur": 3230
+  }
+}

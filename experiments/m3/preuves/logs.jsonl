@@ -1,0 +1,5 @@
+{"date": "2026-12-17T16:45:38.068+00:00", "niveau": "WARNING", "source": "banksynth.api", "requete_id": "733c2ffe20224cfa", "message": "Explication dégradée : llm : circuit ouvert"}
+{"date": "2026-12-17T16:45:38.069+00:00", "niveau": "INFO", "source": "banksynth.api", "requete_id": "733c2ffe20224cfa", "message": "Explication alerte=6 route=none statut=degraded 2 ms"}
+{"date": "2026-12-17T16:45:38.070+00:00", "niveau": "INFO", "source": "banksynth.acces", "requete_id": "733c2ffe20224cfa", "message": "requête", "methode": "POST", "route": "/explain", "statut": 200, "duree_ms": 3.7}
+{"date": "2026-12-17T16:45:37+00:00", "niveau": "WARNING", "source": "banksynth.alertes", "requete_id": null, "message": "ALERTE service:llm", "type": "ALERTE", "indicateur": "service:llm", "valeur": 1, "seuil": 0, "action": "mode dégradé actif ; voir docs/runbook.md"}
+{"date": "2026-12-17T16:45:52+00:00", "niveau": "INFO", "source": "banksynth.alertes", "requete_id": null, "message": "RETOUR_NORMAL service:llm", "type": "RETOUR_NORMAL", "duree_s": 15.0, "indicateur": "service:llm"}

@@ -23,7 +23,7 @@ section.carte, .tuile { background:var(--carte); border:1px solid var(--trait); 
   margin-right:7px; background:var(--second); }
 .etat.ok::before { background:var(--bon); } .etat.alerte::before { background:var(--critique); border-radius:1px; }
 .defile { overflow-x:auto; } table { width:100%; border-collapse:collapse; font-size:14px; }
-th { text-align:left; color:var(--second); font-weight:500; } th, td { padding:6px 10px 6px 0; border-bottom:1px solid var(--trait); }
+th { text-align:left; color:var(--second); font-weight:500; } th, td { padding:6px 18px 6px 0; border-bottom:1px solid var(--trait); }
 td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
 </style>
 </head>
@@ -41,6 +41,7 @@ td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
 </main>
 <script>
 const $ = id => document.getElementById(id);
+const NOMS = { detecteur: "Détecteur", llm: "Serveur LLM", base: "Base de données" };
 const nb = (v, d = 1) => v == null ? "—" : v.toLocaleString("fr-FR", { maximumFractionDigits: d });
 const pct = v => v == null ? "—" : nb(v * 100) + " %";
 // textContent partout : aucune valeur reçue n'est interprétée comme du HTML.
@@ -74,12 +75,14 @@ async function actualiser() {
     $("tuiles").replaceChildren(
       tuile("Requêtes mesurées", nb(total, 0), nb(err, 0) + " erreur(s) 5xx", err > 0),
       tuile("p95 /score", score ? nb(score.p95_ms) + " ms" : "—", "seuil " + nb(S.p95_score_ms) + " ms", sup(score?.p95_ms, S.p95_score_ms)),
-      tuile("p95 /explain", expl ? nb(expl.p95_ms / 1000) + " s" : "—", "seuil " + nb(S.p95_explain_ms / 1000) + " s", sup(expl?.p95_ms, S.p95_explain_ms)),
+      tuile("p95 /explain", expl ? nb(expl.p95_ms / 1000, expl.p95_ms < 1000 ? 3 : 1) + " s" : "—", "seuil " + nb(S.p95_explain_ms / 1000) + " s", sup(expl?.p95_ms, S.p95_explain_ms)),
       tuile("Taux d'alertes", pct(t), "seuil " + pct(S.taux_alertes) + " · " + nb(m.detection.demandes, 0) + " demandes", sup(t, S.taux_alertes)),
       tuile("Rejet du modèle A", pct(l.taux_rejet_a), "seuil " + pct(S.rejet_modele_a), sup(l.taux_rejet_a, S.rejet_modele_a)),
       tuile("Tokens LLM", nb((l.tokens_entree || 0) + (l.tokens_sortie || 0), 0), "énergie : " + (l.kwh == null ? "à mesurer" : nb(l.kwh, 4) + " kWh"), null));
     $("services").replaceChildren(...Object.entries(s.services).map(([nom, v]) =>
-      tuile(nom, v.etat === "ok" ? "En service" : "En panne", v.version || (v.panne_simulee ? "panne simulée" : ""), v.etat !== "ok")));
+      el("div", "tuile", el("div", "nom", NOMS[nom] || nom),
+        el("div", "valeur etat " + (v.etat === "ok" ? "ok" : "alerte"), v.etat === "ok" ? "En service" : "En panne"),
+        el("div", "note", v.panne_simulee ? "panne simulée" : v.version || (v.modeles_manquants?.length ? "modèle absent : " + v.modeles_manquants.join(", ") : "contrôlé toutes les 15 s")))));
     tableau("alertes", ["Indicateur", "#Valeur", "#Seuil", "Action"],
       m.alertes_monitoring.map(a => [a.indicateur, nb(a.valeur, 3), nb(a.seuil, 3), a.action]), "Aucun dépassement.");
     tableau("evenements", ["Date", "Événement", "Indicateur", "Détail"],
