@@ -17,6 +17,8 @@ import {
   Megaphone, MessageSquareWarning, TrendingUp, ShieldAlert, ShieldCheck, Sun, TriangleAlert, UserCog, UserRound, Wrench,
 } from "lucide-react";
 import { alerts } from "./demo/data";
+import { DEMO, getAlerts } from "./api";
+import type { Alert } from "./types";
 import { Avatar, Badge, downloadCsv, FeaturedIcon, Toaster } from "./components/ui";
 import CommandPalette from "./components/CommandPalette";
 import RoleHome from "./pages/Homes";
@@ -140,7 +142,16 @@ function Console() {
   useEffect(() => {
     if (current && !sees(current.page)) log({ action: t("accès refusé", "access denied"), target: current.to, status: "refusé" });
   }, [current?.page]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pending = alerts.filter((a) => !decisions[a.case_id]).length;
+  // API mode: the badge counts the real alerts stored in PostgreSQL, not the demo set.
+  const [live, setLive] = useState<Alert[] | null>(null);
+  useEffect(() => {
+    if (DEMO) return;
+    const load = () => getAlerts().then(setLive).catch(() => undefined);
+    load();
+    const id = window.setInterval(load, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const pending = (live ?? alerts).filter((a) => !decisions[a.case_id]).length;
   const unread = notices.filter((n) => n.unread).length;
   const toggleTheme = useCallback(() => setTheme((x) => (x === "dark" ? "light" : "dark")), []);
   const toggleSide = useCallback(() => setSide((x) => !x), []);
@@ -218,7 +229,9 @@ function Console() {
           {outage.detector || outage.llm
             ? <span className="badge error"><i className="dot" />{t("Mode dégradé", "Degraded mode")}</span>
             : <span className="badge success hide-sm"><i className="dot" />{t("Services opérationnels", "All systems operational")}</span>}
-          <span className="badge warning hide-sm" title={t("Données d'exemple tant que l'API n'est pas branchée", "Example data until the API is connected")}>{t("Données d'exemple", "Example data")}</span>
+          {DEMO
+            ? <span className="badge warning hide-sm" title={t("Données d'exemple tant que l'API n'est pas branchée", "Example data until the API is connected")}>{t("Données d'exemple", "Example data")}</span>
+            : <span className="badge success hide-sm" title={t("Alertes du détecteur sur les données BAF, stockées dans PostgreSQL", "Detector alerts on BAF data, stored in PostgreSQL")}>{t("Données BAF · API", "BAF data · API")}</span>}
 
           <button className="btn ghost sm" onClick={toggleLang} aria-label={t("Changer de langue", "Change language")}><Languages size={18} />{lang.toUpperCase()}</button>
 

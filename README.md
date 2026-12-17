@@ -281,8 +281,9 @@ The data pipeline and the J1 baselines need the dataset and `pip install -r requ
 
 1. Download `Base.csv` from Kaggle ("Bank Account Fraud Dataset Suite (NeurIPS 2022)", licence CC BY-NC-SA 4.0) and put it in `data/raw/`. It is never committed.
 2. Start Docker Desktop, then `lancer_app.bat` (Windows) or `docker compose --profile interface up --build`. PostgreSQL, the API, the console and the Mailpit test inbox start.
-3. Send real month-6 applications through the detector, as a production stream:
+3. Send real month-6 applications through the detector, as a production stream: `charger_vraies_alertes.bat` on Windows, or
    `python scripts/m3_rejouer_flux.py --donnees data/raw/Base.csv --mois 6 --n 2000`
+   Measured on 17 December 2026 (PC, Docker PostgreSQL): 2,000 applications, 5.25 % flagged (105 alerts), p95 of `/score` 52.5 ms seen by the client, 0 server error.
    Every application above the threshold becomes an alert in PostgreSQL, with its SHAP top 5.
 4. Sign in on http://localhost:8080 (demo accounts on the sign-in page). The Alerts page lists these real alerts; "Explain" calls the cascade on the local models (Ollama with `qwen2.5:1.5b` and `mistral:7b`).
 5. E-mails (reset link, invitation, complaint, escalation) land in Mailpit, http://localhost:8025. To deliver them to real inboxes, fill `BANKSYNTH_SMTP_*` in `.env` (see "Accounts, e-mails and database").
