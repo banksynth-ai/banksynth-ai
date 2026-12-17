@@ -6,16 +6,16 @@ Légende des statuts : **mesuré** (issu d'une expérience), **calculé** (formu
 
 ## 1. Problème métier
 
-- La fraude à l'ouverture de compte représente environ **1 %** des demandes (**hypothèse** à vérifier dans l'EDA, mois 0-5).
+- La fraude à l'ouverture de compte représente **1,10 %** des demandes (**mesuré** ; 1,34 % au mois 6, 1,47 % au mois 7).
 - Sur le mois 6, LightGBM au seuil de 5 % de faux positifs produit **6 090 alertes**, dont **12,5 %** de vraies fraudes (**mesuré**).
-- Ordre de grandeur des demandes : ≈ 107 760 par mois (**calculé** à partir des alertes et du taux de fraude supposé de 1,1 %, à vérifier).
-- Rappel implicite : environ **64 %** des fraudes sont détectées (**calculé** : 761 fraudes détectées / ≈ 1 185 fraudes totales).
+- Demandes du mois 6 : **108 168** (**mesuré** ; le dossier écrivait ≈ 107 760).
+- Rappel : **52,9 %** des fraudes du mois 6 et **51,9 %** du mois 7 (**mesuré**, 5 graines ; les 64 % du dossier supposaient trop peu de fraudes).
 
 ## 2. Processus actuel (AS IS)
 
 | Étape | Acteur / outil | Volume, durée | Point de friction |
 |---|---|---|---|
-| 1. Demande en ligne | Client, site web | ≈ 107 760 / mois (calculé) | — |
+| 1. Demande en ligne | Client, site web | 108 168 au mois 6 (mesuré) | — |
 | 2. Score de risque | LightGBM, seuil 5 % FPR | temps réel | Classe rare : rappel limité |
 | 3. File d'alertes | Outil de gestion des cas | 6 090 / mois (mesuré) | 87,5 % de fausses alertes (mesuré) |
 | 4. Analyse de l'alerte | Analyste, plusieurs écrans | ≈ 10 min / alerte (**hypothèse**, à chronométrer) | Le score seul n'explique rien |
@@ -48,7 +48,7 @@ Trois scénarios, détaillés dans `docs/m1/business.md`.
 | Central | 3 min, 0,5 min, +2 pts, 500 € / fraude | 279 265 € (dossier : 279 269 €) | 160 000 € | +74,5 % (dossier : +75 %) |
 | Optimiste | 4 min, 0,5 min, +3 pts, 800 € / fraude | 533 220 € | 130 000 € | +310 % |
 
-Le gain de rappel et la perte par fraude dominent le résultat (H1). Le scénario pessimiste est négatif, et le rapport le dit.
+Ces ROI sont ceux du dossier, avant les expériences. **Avec les mesures (H1 rejetée, 83,3 % d'explications vérifiées) : −78,3 %, −28,7 % et +22,9 %** (calculé, `business.md`, section 10).
 
 ## 6. Hypothèses testées et critères d'abandon
 
@@ -58,6 +58,8 @@ Fixés **avant** les résultats (dossier, section 03).
 |---|---|---|---|
 | H1 · valeur (J1) | Ajouter des fraudes TabDDPM améliore le rappel à 5 % FPR face à la pondération des classes, sur le mois 7 | Gain ≥ 2 pts, supérieur à l'écart-type sur 5 graines | Si TabDDPM ne bat pas la pondération : on le dit, c'est un résultat valable |
 | H2 · exploitation (J2) | Sur les 10 cas gelés, la cascade A → B avec vérificateur augmente le taux de conformité d'au moins 20 pts par rapport à mono-A | p95 < 15 s par cas ; aucun cas critique (T07, T09, T10) dégradé ; confirmé sur le jeu étendu | Si la cascade ne gagne pas 20 pts, ou dégrade un cas critique : retour à mono-A |
+
+**Résultats** : H1 rejetée (−0,13 pt ± 1,26) ; H2 rejetée malgré +40 pts de conformité, car la latence et les cas critiques ne respectent pas la règle. Détail dans `reports/RAPPORT_FINAL.md`.
 
 ## 7. Périmètre
 
@@ -78,5 +80,5 @@ Fixés **avant** les résultats (dossier, section 03).
 
 ## 10. Ce qui reste à faire pour clore cette note
 
-- Confirmer le taux de fraude réel (1,1 %) et le découpage 0-5 / 6 / 7 avec `notebooks/01_eda.py` une fois `Base.csv` téléchargé.
+- Taux de fraude et découpage : confirmés (`resultats_eda_gates.md`).
 - Chronométrer le temps d'analyse par alerte (remplace l'hypothèse de 10 min).

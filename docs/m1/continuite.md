@@ -19,7 +19,9 @@ Source : dossier BSA-DP-003 v3.0, sections 14 et 15. Le repli est **testé en d�
 | Tout bloquer (fail-closed) | ≈ 8 760 € | 20 % des clients légitimes abandonnent × 300 € |
 | Mode dégradé (règles + revue manuelle de 10 % des demandes) — **retenu** | ≈ 435 € | Faible : service maintenu |
 
-Calcul « tout accepter » : ≈ 148 demandes / h × 1,1 % × 500 € ≈ 812 € / h (**hypothèse**). Calcul « tout bloquer » : 20 % × 148 × 300 € ≈ 8 880 € ; le dossier écrit 8 760 €, **à recalculer** (148 / h n'est peut-être pas la valeur exacte).
+Calcul « tout accepter » : ≈ 148 demandes / h × 1,1 % × 500 € ≈ 812 € / h (**hypothèse**). Calcul « tout bloquer » : 147,6 demandes / h × 98,9 % de clients légitimes × 20 % × 300 € ≈ **8 760 €** (le dossier est juste : seuls les clients légitimes comptent). Calcul « mode dégradé » : 40 % des fraudes manquées (325 €) + 10 % des demandes revues en 10 min à 45 €/h (111 €) ≈ 435 €.
+
+**Avec les valeurs mesurées** (calculé ; 1 000 000 de demandes sur 8 mois, soit 171 / h, 1,103 % de fraudes ; règles de secours de M3 : 44,5 % des fraudes retrouvées, 9,3 % des demandes revues) : tout accepter ≈ 944 €/h, tout bloquer ≈ 10 161 €/h, mode dégradé ≈ 643 €/h. L'ordre ne change pas, mais le mode dégradé coûte plus cher que prévu, car les règles manquent 55,5 % des fraudes et non 40 %. Les 500 €, 300 € et 20 % restent des **hypothèses**.
 
 ## 2. Surveillance (monitoring)
 

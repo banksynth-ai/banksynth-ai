@@ -35,9 +35,9 @@ Statut de la vérification : ✅ vérifié (recalculé) · ⚠️ écart à corr
 | Gain net | 279 269 € | ⚠️ recalculé **279 265 €** | calculé |
 | Coût année 1 | 160 000 € | ✅ 120 k + 40 k | hypothèse |
 | ROI central | +75 % | ⚠️ +74,5 % supposait H1 vraie ; avec les mesures : **−28,7 %** (`business.md`, section 10) | calculé |
-| Délai de retour | 6 mois | ✅ 6,0 mois | calculé |
-| ROI pessimiste | −64 % | ✅ −63,7 % | calculé |
-| ROI optimiste | +310 % | ✅ | calculé |
+| Délai de retour | 6 mois | ✅ 6,0 mois ; avec les mesures : **19,4 mois** | calculé |
+| ROI pessimiste | −64 % | ✅ −63,7 % ; avec les mesures : **−78,3 %** | calculé |
+| ROI optimiste | +310 % | ✅ ; avec les mesures : **+22,9 %** | calculé |
 
 ## 4. Coûts et énergie
 
@@ -48,7 +48,7 @@ Statut de la vérification : ✅ vérifié (recalculé) · ⚠️ écart à corr
 | Total décaissé | 48,26 € | ✅ 47,90 + 0,36 | calculé |
 | Coût VPS par appel (EF-20) | 0,06 € | ✅ 23,95 ÷ 400 | calculé |
 | Coût VPS à l'échelle, par an | 287 € | ✅ 23,95 × 12 | calculé |
-| Seuil de rentabilité du VPS | ≈ 231 517 appels / mois | ⚠️ recalculé ≈ 222 240 avec Small à 0,05 $ / 400 appels et 1 € = 1,16 $ ; à confirmer | calculé |
+| Seuil de rentabilité du VPS | ≈ 231 517 appels / mois | ✅ 27,78 $ ÷ 0,00012 $ par appel ; ≈ 156 000 avec les tokens mesurés | calculé |
 | Temps d'équipe valorisé | 10 800 € | ✅ 4 × 4 × 15 × 45 | hypothèse |
 | CO₂e du calcul local | ≈ 35 g | ✅ 1,8 × 19,6 | estimé |
 | Énergie du VPS | non disponible | — | ne pas inventer |
@@ -57,14 +57,14 @@ Statut de la vérification : ✅ vérifié (recalculé) · ⚠️ écart à corr
 
 | Chiffre | Valeur | Vérification | Statut |
 |---|---|---|---|
-| Coût d'une heure, tout accepter | ≈ 812 € | ✅ 148 × 1,1 % × 500 ≈ 813 | hypothèse |
-| Coût d'une heure, tout bloquer | ≈ 8 760 € | ⚠️ 20 % × 148 × 300 = 8 880 € ; base à préciser | hypothèse |
-| Coût d'une heure, mode dégradé | ≈ 435 € | ⏳ hypothèse de revue manuelle de 10 % | hypothèse |
+| Coût d'une heure, tout accepter | ≈ 812 € | ✅ 147,6 × 1,1 % × 500 ; ≈ 944 € avec les volumes mesurés | hypothèse |
+| Coût d'une heure, tout bloquer | ≈ 8 760 € | ✅ 147,6 × 98,9 % × 20 % × 300 ; ≈ 10 161 € avec les volumes mesurés | hypothèse |
+| Coût d'une heure, mode dégradé | ≈ 435 € | ✅ 325 + 111 ; ≈ 643 € avec les règles de secours mesurées | hypothèse |
 | Bascule du détecteur | < 1 min | — | objectif |
 
 ## 6. À corriger avant le rendu
 
 1. Fraudes évitées : 142 240 € (pas 142 244 €) ; gain net 279 265 €.
-2. Seuil de rentabilité du VPS : recalculer avec le prix exact et l'écrire avec sa formule.
-3. Coût « tout bloquer » : préciser la base (nombre de demandes légitimes par heure).
+2. Rapport et slides : citer les ROI **avec les mesures** (`business.md`, section 10), pas ceux du dossier.
+3. Les minutes gagnées, la perte par fraude et les coûts de projet restent des hypothèses : l'écrire à côté.
 4. Dans les slides, ne reprendre que les chiffres de ce tableau, avec leur statut affiché à côté.

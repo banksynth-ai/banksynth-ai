@@ -63,7 +63,7 @@ Le gain de rappel (0,5 à 3 pts) et la perte moyenne par fraude (300 à 800 €)
 | Même évaluation, API Mistral Large 3 | ≈ 0,24 $ (0,50 $ / M entrée, 1,50 $ / M sortie) | calculé ; prix relevé le 11/12/2026 |
 | Coût à l'échelle (≈ 88 000 appels / an) | VPS : 287 € / an ; Small : 11 $ ; Large 3 : 53 $ | calculé |
 
-**Point à vérifier** : seuil de rentabilité du VPS. Le dossier donne ≈ 231 517 appels / mois (change 1 € = 1,16 $). Avec 23,95 € × 1,16 = 27,78 $ et Small à 0,05 $ / 400 appels (0,000125 $ / appel), on obtient ≈ 222 240 appels / mois. L'écart vient probablement d'un prix d'API arrondi ; il faut le recalculer avec le prix exact retenu.
+**Seuil de rentabilité du VPS : ≈ 231 517 appels / mois** (calculé). Un appel coûte 600 × 0,10 $ / M + 200 × 0,30 $ / M = 0,00012 $, et 23,95 € × 1,16 = 27,78 $. Le dossier est donc juste ; l'autre valeur (≈ 222 240) venait de 0,048 $ arrondi à 0,05 $. Avec les tokens mesurés par M4 (761 + 340), le seuil descend à ≈ 156 000 appels / mois. Le projet en est loin (≈ 88 000 par **an**).
 
 ## 8. Énergie (CodeCarbon)
 
@@ -73,11 +73,11 @@ Le gain de rappel (0,5 à 3 pts) et la perte moyenne par fraude (300 à 800 €)
 ## 9. Ce qui doit être corrigé dans le dossier ou le rapport
 
 1. Fraudes supplémentaires : 142 240 € (pas 142 244 €). Total 279 265 €.
-2. Seuil de rentabilité du VPS : recalculer (231 517 vs ≈ 222 240 à partir des mêmes entrées).
+2. Seuil de rentabilité du VPS : 231 517 est exact (voir section 7), rien à corriger.
 3. Pessimiste : −63,7 % arrondi en −64 %, OK ; le dossier doit l'écrire.
 4. Toute hypothèse du tableau de chiffres doit porter son statut (règle « Définition de terminé », section 04).
 
-## 10. Mise à jour avec les mesures de l'équipe (17/12/2026, à valider par M1)
+## 10. Mise à jour avec les mesures de l'équipe (17/12/2026, recalculée, à relire par M1)
 
 | Grandeur | Valeur ci-dessus | Valeur mesurée ou recalculée | Source |
 |---|---|---|---|
@@ -92,3 +92,13 @@ Le gain de rappel (0,5 à 3 pts) et la perte moyenne par fraude (300 à 800 €)
 
 Le nombre de fraudes par an ne change plus le ROI, puisque le gain de rappel mesuré est nul. Le point à
 mesurer en pilote est le temps gagné par alerte : il faut 4 minutes pour rentabiliser la première année.
+
+**Les trois scénarios avec les mesures** (calculé : gain de rappel 0, 83,3 % d'alertes avec explication vérifiée, autres hypothèses inchangées) :
+
+| Scénario | Gain net / an | Coût année 1 | ROI année 1 |
+|---|---|---|---|
+| Pessimiste | 45 657 € | 210 000 € | **−78,3 %** |
+| Central | 114 142 € | 160 000 € | **−28,7 %** |
+| Optimiste | 159 799 € | 130 000 € | **+22,9 %** |
+
+Seul le scénario optimiste (4 min gagnées, coûts plus faibles) est rentable la première année.
