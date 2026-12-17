@@ -106,7 +106,9 @@ Un test automatique (`tests/test_split.py`) échoue si une ligne apparaît dans 
 
 **TabDDPM, implémenté par nous** (`src/banksynth/synthetic/tabddpm.py`, d'après Kotelnikov et al., 2023). Les variables numériques sont transformées en loi normale par quantiles, ce qui absorbe les queues lourdes et les codes −1 (valeur absente) de BAF. Elles sont bruitées par un DDPM gaussien, $x_t=\sqrt{\bar\alpha_t}x_0+\sqrt{1-\bar\alpha_t}\varepsilon$, avec un schedule cosinus et T = 1 000. Les catégorielles suivent une **diffusion multinomiale** (Hoogeboom et al., 2021) : $q(x_t|x_0)=\mathrm{Cat}(\bar\alpha_t x_0+(1-\bar\alpha_t)/K)$. Un seul MLP (512-1024-1024-512, plongement du pas de temps) prédit le bruit des numériques et les logits de $x_0$ des catégorielles. La perte est la MSE sur le bruit plus la KL entre postérieurs vrai et prédit, moyennée sur les colonnes. Entraînement : 10 000 itérations, lots de 1 024, AdamW ; échantillonnage ancestral. Une variante plus simple, qui diffuse les catégories comme des vecteurs one-hot gaussiens, sert d'**ablation**.
 
-**Diffusion « from scratch » sur deux variables** (`notebooks/02_q_sample_maison.ipynb`). Le bruitage direct `q_sample`, un débruiteur MLP et la perte $L_{simple}$ sont écrits à la main sur `name_email_similarity` et `credit_risk_score` des fraudes du train. La formule est vérifiée par test : moyenne $\sqrt{\bar\alpha_t}x_0$, variance $1-\bar\alpha_t$, équivalence avec l'application pas à pas. La distance de Wasserstein tranchée aux fraudes **jamais vues** du mois 6 vaut **0,122** pour le DDPM, contre **0,235** pour une gaussienne 2D et 0,168 pour un vrai échantillon du train. Le DDPM sort de l'intervalle [0, 1] de la similarité dans 1,7 % des cas, contre 11,2 % pour la gaussienne (**mesuré**).
+**Diffusion « from scratch » sur deux variables** (`notebooks/02_q_sample_maison.ipynb`). Le bruitage direct `q_sample`, un débruiteur MLP et la perte $L_{simple}$ sont écrits à la main sur `name_email_similarity` et `credit_risk_score` des fraudes du train. La formule est vérifiée par test : moyenne $\sqrt{\bar\alpha_t}x_0$, variance $1-\bar\alpha_t$, équivalence avec l'application pas à pas. La distance de Wasserstein tranchée aux fraudes **jamais vues** du mois 6 vaut **0,122** pour le DDPM, contre **0,235** pour une gaussienne 2D et 0,168 pour un vrai échantillon du train. Le DDPM sort de l'intervalle [0, 1] de la similarité dans 1,7 % des cas, contre 11,2 % pour la gaussienne (**mesuré**). **Ablation** sur 3 graines (`scripts/run_toy_diffusion.py`, `experiments/j1/toy_diffusion.csv`) : le meilleur réglage est T = 200 avec le schedule cosinus (SWD 0,143 ± 0,003, contre 0,215 pour la gaussienne). T = 50 est plus instable (écart-type 0,03 à 0,05), et T = 1 000 n'améliore rien pour un échantillonnage 17 fois plus lent (2,0 s contre 0,12 s).
+
+![Diffusion maison](../assets/j1/toy_diffusion_process.png)
 
 ### 4.2 Contrôle qualité : quality gates de M1
 
@@ -171,8 +173,6 @@ Notre E1b reproduit exactement les résultats publiés par M3 (rappel 0,5193 ± 
 
 ![Détection](../assets/j1/j1_detection.png)
 
-![Ratio](../assets/j1/j1_ratio_ablation.png)
-
 **Décision H1 : rejetée** (`experiments/j1/decision.json`).
 
 | Règle | TabDDPM | Verdict |
@@ -183,7 +183,23 @@ Notre E1b reproduit exactement les résultats publiés par M3 (rappel 0,5193 ± 
 
 ### 4.5 Ablations TabDDPM
 
-*Ablations en cours d'exécution le 17/12 au soir (5 graines × 4 configurations) : nombre de pas T = 100 contre 1 000, entraînement de 2 000, 10 000 ou 30 000 itérations, quantité +100 % contre +500 %, échantillonnage en 100 pas contre 1 000. Les résultats seront ajoutés ici et dans `experiments/j1/ablations.csv`.*
+5 graines par configuration, même détecteur et même protocole que E3, ratio ×1 (`experiments/j1/ablations.csv`, **mesuré**). Les lignes « modèle principal » rééchantillonnent le même modèle (T = 1 000, 10 000 itérations), sans réentraînement.
+
+| Configuration | KS ↓ | C2ST LightGBM ↓ | DCR ratio | PR-AUC test | Rappel à 5 % FPR | Entraînement | Génération de 8 151 lignes |
+|---|---|---|---|---|---|---|---|
+| **Modèle principal**, 1 000 pas, +100 % | 0,022 | 0,644 | 0,99 | 0,211 ± 0,001 | 49,7 % | 254 s | 45 s |
+| Modèle principal, **100 pas** d'échantillonnage | 0,025 | 0,653 | 0,99 | 0,211 ± 0,003 | 48,5 % | 254 s | **4,7 s** |
+| Modèle principal, **+500 %** de fraudes | 0,022 | 0,647 | 0,99 | 0,197 ± 0,002 | 44,2 % | 254 s | 225 s (×5 lignes) |
+| **T = 100** à l'entraînement | 0,027 | 0,623 | 0,96 | 0,209 ± 0,002 | 47,8 % | 254 s | 4,8 s |
+| Entraînement **court** (2 000 itérations) | 0,017 | 0,847 | 1,07 | 0,202 ± 0,004 | 51,0 % | 50 s | 44 s |
+| Entraînement **long** (30 000 itérations) | 0,071 | 0,864 | **0,91** | 0,184 ± 0,002 | 43,6 % | 748 s | 44 s |
+
+**Ce que montrent les ablations.**
+- **Pas d'échantillonnage : 10 fois moins de calcul, sans perte.** Passer de 1 000 à 100 pas divise le temps de génération par 9,5 (45 s → 4,7 s), à qualité et PR-AUC identiques (0,211). C'est le levier Green AI le plus rentable du J1. Entraîner directement avec T = 100 donne le même résultat.
+- **Durée d'entraînement : 10 000 itérations est un optimum.** Trop court (2 000), le modèle n'a pas appris les dépendances : le réalisme se dégrade (C2ST 0,85). Trop long (30 000), le réalisme se dégrade aussi (0,86) et la **DCR baisse à 0,91** : les fraudes générées se rapprochent des fraudes du train plus que de vraies fraudes inconnues. C'est un **début de mémorisation**, qui ferait échouer le gate de confidentialité. Le risque de fuite croît avec l'entraînement : il faut contrôler la DCR à chaque réentraînement.
+- **Quantité : plus de synthétique dégrade la détection.** À +500 % de fraudes, le rappel tombe à 44,2 % contre 49,7 % à +100 % et 54,9 % sans ajout. Cela confirme la phase A, où le plus petit ratio gagne toujours.
+
+![Ratio](../assets/j1/j1_ratio_ablation.png)
 
 ### 4.6 Lecture
 
@@ -214,6 +230,8 @@ Le LLM est **hors du chemin de décision** : il reformule le top-5 SHAP d'une al
 Patron retenu : cascade bornée avec relecteur déterministe. Le routage a priori, l'arbitre parallèle et les agents spécialistes ont été écartés (dossier §09).
 
 ### 5.2 Benchmark (mesuré, 30 cas × 3 passages, CPU portable, 12-17/12/2026)
+
+**Jeu de cas.** Les mesures ci-dessous portent sur `tests/cases_30.json` : les 10 cas gelés T01-T10, plus 20 cas générés par règles avec la graine 2026, au schéma BAF, mais **illustratifs**, pas des alertes réelles. M1 a depuis construit **30 cas réels**, alertes du détecteur sur le mois 6 retenues par les règles écrites à l'avance sans en changer aucune (`tests/cases_extended.json` : 12 usuels, 6 complexes, 3 sans source, 3 contradictoires, 3 injections, 3 sensibles). M4 relance le benchmark sur ce jeu ; **non terminé au 17/12** : les résultats seront ajoutés ici dès qu'ils seront mesurés. Les conclusions ci-dessous restent à confirmer sur ce jeu réel.
 
 | Stratégie | Conformité | Cas critiques | Réponses fausses affichées | Facteurs inventés | Appels / cas | p50 / p95 | gCO₂e / réponse conforme |
 |---|---|---|---|---|---|---|---|
@@ -256,7 +274,7 @@ Les gates de M1 sont appelées par `/generate` : un jeu rejeté n'est jamais uti
 
 ### 6.2 Tests et CI
 
-`python -m pytest -q` : **145 tests** au vert. Ils couvrent le split anti-fuite, les métriques, le détecteur, l'API sur SQLite et sur PostgreSQL 16, les gates, le vérificateur, la cascade, l'agent, l'espace de travail, et les générateurs, TabDDPM et la diffusion maison. La CI GitHub Actions a quatre jobs : lint et tests M3 avec PostgreSQL, build de l'image Docker, tests de génération avec PyTorch CPU, build de la console. Les tests utilisent des données factices : le vrai BAF (CC BY-NC-SA) n'est jamais versionné.
+`python -m pytest -q` : **146 tests** au vert. Ils couvrent le split anti-fuite, les métriques, le détecteur, l'API sur SQLite et sur PostgreSQL 16, les gates, le vérificateur, la cascade, l'agent, l'espace de travail, et les générateurs, TabDDPM et la diffusion maison. La CI GitHub Actions a quatre jobs : lint et tests M3 avec PostgreSQL, build de l'image Docker, tests de génération avec PyTorch CPU, build de la console. Les tests utilisent des données factices : le vrai BAF (CC BY-NC-SA) n'est jamais versionné.
 
 ### 6.3 Monitoring
 
@@ -272,20 +290,20 @@ Les étiquettes de fraude arrivent avec des semaines de retard. La surveillance 
 
 ### 6.4 Résilience : que se passe-t-il quand le système tombe ?
 
-| Stratégie de repli | Coût estimé / heure | Conséquence réputationnelle |
-|---|---|---|
-| Tout accepter (fail-open) | ≈ 812 € (148 demandes/h × 1,1 % × 500 €) | forte si une fraude massive devient publique |
-| Tout bloquer (fail-closed) | ≈ 8 760 € (20 % d'abandons × 300 €) | forte et immédiate |
-| **Mode dégradé retenu** : règles de secours + revue manuelle | ≈ 435 € | faible, service maintenu |
+| Stratégie de repli | Coût / heure, dossier (hypothèses) | **Coût / heure avec les valeurs mesurées** | Conséquence réputationnelle |
+|---|---|---|---|
+| Tout accepter (fail-open) | ≈ 812 € | **≈ 944 €** | forte si une fraude massive devient publique |
+| Tout bloquer (fail-closed) | ≈ 8 760 € | **≈ 10 161 €** | forte et immédiate |
+| **Mode dégradé retenu** : règles de secours + revue manuelle | ≈ 435 € | **≈ 643 €** | faible, service maintenu |
 
-Chiffres **hypothèses**, méthode M1, `docs/m1/continuite.md`. Les règles de secours mesurées sur le mois 6 signalent 9,3 % des demandes et retrouvent 44,5 % des fraudes (**mesuré**, `experiments/m3/regles_secours.json`).
+Méthode M1 (`docs/m1/continuite.md`). La colonne « mesurée » est **calculée** à partir des valeurs mesurées : 1 000 000 de demandes sur 8 mois, soit 171 demandes par heure, 1,103 % de fraudes, et des règles de secours (M3, mois 6) qui retrouvent 44,5 % des fraudes en revoyant 9,3 % des demandes (`experiments/m3/regles_secours.json`). Les montants unitaires (500 € par fraude, 300 € par client perdu, 20 % d'abandons) restent des **hypothèses**. L'ordre ne change pas, mais le mode dégradé coûte plus que prévu, parce que les règles manquent 55,5 % des fraudes et non 40 %.
 
 **Preuves d'exploitation** (**mesuré** par M3 sur GitHub Actions, 4 vCPU, `docs/readiness.md`) :
 - `/score` : 100 % de succès sur 15 878 requêtes, p95 de 44 ms avec 4 clients et 155 ms avec 16 clients (cible < 500 ms), débit de 132 req/s, soit environ 3 200 fois le volume moyen ;
 - panne détectée en 1,5 à 14,8 s, reprise en environ 15 s ;
 - rollback automatique en 6,9 s sans perte ;
 - sauvegarde restaurée (211 alertes sur 211) ;
-- `/explain` : p95 de **62,7 s** (médiane 12,8 s), cible manquée.
+- `/explain` : p95 de **40 à 74 s** (médiane 9 à 19 s) sur 3 séries de 30 alertes selon la machine, cible de 15 s manquée ; rejet du modèle A 27 à 30 %, 1,27 à 1,30 appel LLM par alerte (`experiments/m3/explain_llm_repetitions.json`).
 
 L'assistant LLM est **non critique** : s'il tombe, l'alerte s'affiche avec le top-5 SHAP brut, et la détection continue.
 
@@ -321,7 +339,7 @@ Statuts : alertes et part expliquée **mesurées** ; minutes, coût horaire, co�
 
 - **Seuil de rentabilité.** Il faut **4,0 minutes gagnées par alerte expliquée** pour rentabiliser l'année 1, et 1,4 minute pour couvrir les seuls coûts d'exploitation (**calculé**). L'hypothèse du dossier (3 min) n'est ni mesurée ni hors d'atteinte : c'est la première chose à mesurer en pilote, avec un test chronométré sur 50 alertes, avec et sans explication.
 - **La génération synthétique ne porte pas de ROI de détection**, mais elle a une valeur d'usage : un jeu de développement et de test partageable (prestataires, recette, formation) sans extraction de données clients. Cette valeur est non chiffrée ici.
-- **Coût d'une panne.** Le mode dégradé (≈ 435 €/h) est 2 à 20 fois moins coûteux que « tout accepter » (≈ 812 €/h) ou « tout bloquer » (≈ 8 760 €/h) (**hypothèses** M1, §6.4). L'assistant LLM étant hors du chemin critique, sa panne n'a pas de coût direct, seulement une perte de productivité.
+- **Coût d'une panne.** Avec les valeurs mesurées, le mode dégradé coûte ≈ 643 €/h (435 €/h dans le dossier), contre ≈ 944 €/h pour « tout accepter » et ≈ 10 161 €/h pour « tout bloquer » (**calculé**, montants unitaires en **hypothèse**, §6.4). C'est 1,5 fois moins que fail-open et 16 fois moins que fail-closed. Améliorer le rappel des règles de secours (44,5 %) est le levier le plus direct pour réduire ce coût. L'assistant LLM étant hors du chemin critique, sa panne n'a pas de coût direct, seulement une perte de productivité.
 - **Risque réputationnel.** Une explication fausse affichée à l'analyste coûte plus qu'une absence d'explication. La cascade en affiche 0 contre 38 pour un modèle seul (**mesuré**) : c'est l'argument qui justifie de la garder malgré sa latence.
 
 **Recommandation business : pilote de 3 mois**, explication calculée en arrière-plan, **critère de GO** = au moins 4 minutes gagnées par alerte, mesurées, et aucune explication fausse remontée par les analystes.
@@ -337,9 +355,9 @@ Statuts : alertes et part expliquée **mesurées** ; minutes, coût horaire, co�
 | Dépenses décaissées du POC | 0 € d'API, modèles open source en local ; VPS OVHcloud **non commandé** (devis 23,95 €/mois) | mesuré |
 | J1 : entraînement et échantillonnage des générateurs (6 × 5 graines) | 1,26 h de CPU, **0,026 kWh**, ≈ 1,1 g CO₂e | estimé (CodeCarbon sans compteur matériel sur Mac) |
 | J1 : 125 entraînements du détecteur | 0,43 h de CPU | mesuré (temps) ; énergie non suivie |
-| J1 : ablations TabDDPM (20 entraînements) | en cours | estimé (CodeCarbon) |
+| J1 : ablations TabDDPM (15 réentraînements + 15 rééchantillonnages) | 2,0 h de calcul, **0,035 kWh** | estimé (CodeCarbon) |
 | J2 : benchmark LLM (450 exécutions de cas) | 2,33 h, **0,120 kWh**, **5,0 g CO₂e** | mesuré (CodeCarbon) |
-| Électricité de l'ensemble | < 0,2 kWh, soit < 0,04 € à 0,2001 €/kWh | calculé |
+| Électricité de l'ensemble (J1 + ablations + J2) | ≈ 0,18 kWh, soit ≈ 0,04 € à 0,2001 €/kWh | calculé |
 | Temps d'équipe valorisé | 4 × 4 semaines × 15 h × 45 €/h = 10 800 € | hypothèse |
 
 L'empreinte de calcul du projet est négligeable devant son coût humain. Le vrai coût environnemental d'une industrialisation viendrait de l'inférence LLM à l'échelle : 73 080 alertes par an × 1,17 appel.
@@ -361,7 +379,7 @@ Le VPS est un **choix de confidentialité, pas d'économie** : à ce volume, l'A
 |---|---|
 | Un entraînement de générateur par graine, échantillonné pour tous les ratios | −45 % de temps sur Gaussian Copula (TP05) ; la génération d'un seul lot de TabDDPM coûte 254 s d'entraînement contre 5 × 254 s sans ce levier |
 | Ratio de fraudes choisi sur la validation (×0,5) | le plus petit ratio est aussi le meilleur : moins de calcul pour un meilleur score |
-| Pas d'échantillonnage de TabDDPM (1 000 → 100) | en cours de mesure (ablation) |
+| Pas d'échantillonnage de TabDDPM (1 000 → 100) | génération 9,5 fois plus rapide (45 s → 4,7 s pour 8 151 lignes), à qualité et PR-AUC égales (0,211) ; entraîner au-delà de 10 000 itérations coûte 3 fois plus et dégrade la confidentialité |
 | Petit modèle d'abord, grand modèle en secours | cascade 1,17 appel par cas contre 1,60 sans règles ; 0,013 g CO₂e par réponse conforme, contre 0,026 pour Mistral seul |
 | Règles avant LLM (`precheck`) | 18 cas sur 90 traités sans inférence ; −38 % d'énergie par rapport à la cascade sans règles |
 | Réponse plafonnée à 512 tokens | supprime les générations sans fin observées en mode JSON (plus de 8 000 tokens) |

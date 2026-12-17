@@ -76,6 +76,19 @@ Best simple baseline, chosen on validation: **E1a · No rebalancing** (test PR-A
 
 TabDDPM (ratio 0.5) vs class weights (E1b), recall at 5 % FPR on month 7: gain -0.13 pts ± 1.26 (sd over seeds); required ≥ +2 pts and > sd, with every gate passed. **H1 rejected.**
 
+## 4b. TabDDPM ablations (dossier v3 §08)
+
+main_* rows re-sample the main model (T = 1000, 10,000 iterations): fit time is the main model's.
+
+| config | T | train it. | sample steps | ratio | KS | TVD | C2ST | DCR ratio | val PR-AUC | test PR-AUC | test recall | fit (s) | sample (s) | seeds |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| main_steps1000_x1 | 1000 | 10000 | 1000 | 1 | 0.022 ± 0.001 | 0.016 ± 0.002 | 0.644 ± 0.005 | 0.99 ± 0.01 | 0.1746 ± 0.0011 | 0.2114 ± 0.0011 | 0.4973 ± 0.0109 | 254 ± 14 | 45 ± 2 | 5 |
+| main_steps1000_x5 | 1000 | 10000 | 1000 | 5 | 0.022 ± 0.001 | 0.015 ± 0.002 | 0.647 ± 0.009 | 0.99 ± 0.01 | 0.1639 ± 0.0019 | 0.1965 ± 0.0019 | 0.4420 ± 0.0097 | 254 ± 14 | 225 ± 8 | 5 |
+| main_steps100_x1 | 1000 | 10000 | 100 | 1 | 0.025 ± 0.001 | 0.015 ± 0.003 | 0.653 ± 0.009 | 0.99 ± 0.01 | 0.1745 ± 0.0010 | 0.2105 ± 0.0026 | 0.4847 ± 0.0124 | 254 ± 14 | 5 ± 0 | 5 |
+| T100 | 100 | 10000 | 100 | 1 | 0.027 ± 0.001 | 0.011 ± 0.001 | 0.623 ± 0.012 | 0.96 ± 0.01 | 0.1749 ± 0.0017 | 0.2089 ± 0.0022 | 0.4779 ± 0.0126 | 254 ± 13 | 5 ± 1 | 5 |
+| short | 1000 | 2000 | 1000 | 1 | 0.017 ± 0.000 | 0.022 ± 0.004 | 0.847 ± 0.007 | 1.07 ± 0.00 | 0.1587 ± 0.0020 | 0.2018 ± 0.0036 | 0.5098 ± 0.0068 | 50 ± 2 | 44 ± 3 | 5 |
+| long | 1000 | 30000 | 1000 | 1 | 0.071 ± 0.001 | 0.022 ± 0.003 | 0.864 ± 0.003 | 0.91 ± 0.01 | 0.1495 ± 0.0016 | 0.1843 ± 0.0023 | 0.4364 ± 0.0053 | 748 ± 25 | 44 ± 1 | 5 |
+
 ## 5. Compute cost per strategy (one seed, laptop CPU: Apple M2 Pro, 12 cores)
 
 | strategy | generator fit+sample (s) | generator energy Wh (est.) | detector fit (s) | train rows | gain PR-AUC vs best baseline |
