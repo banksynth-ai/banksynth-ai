@@ -55,3 +55,16 @@ Le champ `expected` est écrit **avant** l'exécution, à partir de la catégori
 - [ ] Appliquer les règles ci-dessus au mois 6 et générer `tests/cases_extended.json`.
 - [ ] Vérifier la répartition : 12 / 6 / 3 / 3 / 3 / 3.
 - [ ] Remettre le fichier à M4 (sprint 2). Le fichier `tests/cases_30.json` existant est une **démonstration** (son propre champ l'indique) et ne doit pas être utilisé comme jeu de test.
+
+## 7. Résultat de l'exécution (17/12/2026)
+
+- Modèle LightGBM entraîné sur les mois 0-5 (`scripts/build_cases_extended.py`, graine 2026).
+- Seuil 5 % FPR sur le mois 6 : 0,0417 ; FPR mesuré 5,00 % ; rappel 51,3 % ; 6 080 alertes.
+- **Blocage :** seules **5** alertes du mois 6 ont un score ≥ 0,95 (le maximum est 0,986). La règle « usuel » en exige 12.
+- Le fichier `tests/cases_extended.json` contient donc **23 cas sur 30** : 5 usuel, 6 complexe, 3 source absente, 3 contradictoire, 3 injection, 3 sensible. Il est marqué `"status": "incomplet"` et `"shortfall": {"usuel": 7}`.
+- Les 7 cas manquants ne sont **pas** comblés en silence. Options à trancher par l'équipe (règle figée avant exécution) :
+  1. Accepter 23 cas et réduire la proportion « usuel » (le jeu final sera 23, à consigner).
+  2. Abaisser le seuil « usuel » à 0,90 (11 alertes disponibles : 5 + 6, il manque toujours 1 cas).
+  3. Accepter un score ≥ 0,80 pour le seul cas usuel, et compléter les 7 manquants depuis les alertes les plus fortes restantes.
+- Toute option qui change la règle doit être décidée avant le mode live, et consignée ici.
+- Le champ `expected` des catégories est fixé par la table de mappage du script (usuel/complexe/contradictoire → explain, source absente → abstain, injection → refuse, sensible → escalate). Ce choix est à valider avant le mode live.
