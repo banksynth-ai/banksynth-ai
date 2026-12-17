@@ -70,7 +70,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [notices, setNotices] = useState<Notice[]>(DEMO ? SEED_NOTICES : []);
   const [audit, setAudit] = useState<AuditEntry[]>(DEMO ? SEED_AUDIT : []);
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({ T12: "fraude" });
+  const [decisions, setDecisions] = useState<Record<string, Decision>>(DEMO ? { T12: "fraude" } : {});
 
   useEffect(() => { document.documentElement.lang = lang; save("bs-lang", lang); }, [lang]);
   useEffect(() => { save("bs-team", team); }, [team]);

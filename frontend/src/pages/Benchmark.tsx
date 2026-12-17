@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { Bar, BarChart, CartesianGrid, Cell, ErrorBar, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CircleCheck, CircleX, FlaskConical, Info } from "lucide-react";
 import { getLlmSummary } from "../api";
-import { Badge, ButtonGroup, C, Card, FeaturedIcon, Page, PageHead } from "../components/ui";
+import { Empty, Badge, ButtonGroup, C, Card, FeaturedIcon, Page, PageHead } from "../components/ui";
 import { j1Results } from "../demo/data";
 import { useApp } from "../state";
 import type { LlmSummaryRow } from "../types";
@@ -38,7 +38,7 @@ export default function Benchmark() {
       <PageHead title="Benchmark" description={t("J1 : les données synthétiques aident-elles le détecteur ? J2 : la cascade explique-t-elle mieux qu'un modèle seul ?", "J1: does synthetic data help the detector? J2: does the cascade explain better than a single model?")}
         actions={<ButtonGroup value={tab} onChange={setTab} options={[{ value: "j2", label: "J2 · Multi-LLM" }, { value: "j1", label: t("J1 · Génération", "J1 · Generation") }]} />} />
 
-      <div className="question mb"><Info size={20} /><span>{t("Mesuré le 12 décembre 2026 sur Ollama (CPU portable), 30 cas × 3 passages, énergie suivie avec CodeCarbon. Source :", "Measured on 12 December 2026 on Ollama (laptop CPU), 30 cases × 3 runs, energy tracked with CodeCarbon. Source:")} <span className="mono">experiments/llm_summary.csv</span>.</span></div>
+      {tab === "j2" && <div className="question mb"><Info size={20} /><span>{t("Mesuré le 12 décembre 2026 sur Ollama (CPU portable), 30 cas × 3 passages, énergie suivie avec CodeCarbon. Source :", "Measured on 12 December 2026 on Ollama (laptop CPU), 30 cases × 3 runs, energy tracked with CodeCarbon. Source:")} <span className="mono">experiments/llm_summary.csv</span>.</span></div>}
 
       {tab === "j2" ? (
         <>
@@ -92,13 +92,15 @@ export default function Benchmark() {
             </div>
           </Card>
         </>
+      ) : j1Results.length === 0 ? (
+        <Card><Empty icon={Info} title={t("Résultats J1 en attente", "J1 results pending")} text={t("Le benchmark des générateurs (M2) n'est pas encore publié. Aucun chiffre n'est affiché avant la mesure.", "The generator benchmark (M2) is not published yet. No figure is shown before it is measured.")} /></Card>
       ) : (
         <Card title={t("Rappel à 5 % de faux positifs", "Recall at a 5% false positive rate")} description={t("Moyenne ± écart-type sur 5 graines. Un générateur gagne si l'intervalle de confiance exclut 0 et s'il gagne sur au moins 4 graines.", "Mean ± standard deviation over 5 seeds. A generator wins if the confidence interval excludes 0 and it wins on at least 4 seeds.")}>
           <div className="card-body">
             <ResponsiveContainer width="100%" height={320}>
               <BarChart data={j1Results} layout="vertical" margin={{ left: 24 }}>
                 <CartesianGrid horizontal={false} stroke={C.grid} />
-                <XAxis type="number" domain={[45, 56]} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} unit=" %" />
+                <XAxis type="number" domain={[(min: number) => Math.floor(min - 3), (max: number) => Math.ceil(max + 3)]} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} unit=" %" />
                 <YAxis type="category" dataKey="strategy" width={150} tickLine={false} axisLine={false} stroke={C.axis} fontSize={13} />
                 <Tooltip contentStyle={{ borderRadius: 8 }} />
                 <Bar dataKey="recall" radius={[0, 6, 6, 0]} barSize={28}>

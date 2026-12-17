@@ -7,6 +7,8 @@ on:
   push:
     paths:
       - .github/workflows/preuves.yml
+      - docker-compose.yml
+      - Dockerfile
       - scripts/m3_smoke.py
       - scripts/m3_deployer.py
       - scripts/m3_charge.py

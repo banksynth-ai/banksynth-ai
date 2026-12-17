@@ -17,6 +17,7 @@ import {
   Megaphone, MessageSquareWarning, TrendingUp, ShieldAlert, ShieldCheck, Sun, TriangleAlert, UserCog, UserRound, Wrench,
 } from "lucide-react";
 import { alerts } from "./demo/data";
+import { useSupervision } from "./live";
 import { DEMO, getAlerts } from "./api";
 import type { Alert } from "./types";
 import { Avatar, Badge, downloadCsv, FeaturedIcon, Toaster } from "./components/ui";
@@ -111,6 +112,12 @@ function Console() {
   const { t, lang, setLang, notices, readAll, readOne, decisions, toast, log } = useApp();
   const { user, sees, logout } = useAuth();
   const [outage, setOutage] = useState<Outage>({ detector: false, llm: false });
+  // API mode: the degraded-mode banner follows the real state of the services (GET /health).
+  const supervision = useSupervision(false);
+  const health = supervision?.health;
+  useEffect(() => {
+    if (health) setOutage({ detector: health.services.detecteur.etat !== "ok", llm: health.services.llm.etat !== "ok" });
+  }, [health]);
   const [theme, setTheme] = useState<"light" | "dark">(readTheme);
   const [side, setSide] = useState<boolean>(readSide);
   const [palette, setPalette] = useState(false);
@@ -151,7 +158,7 @@ function Console() {
     const id = window.setInterval(load, 30_000);
     return () => window.clearInterval(id);
   }, []);
-  const pending = (live ?? alerts).filter((a) => !decisions[a.case_id]).length;
+  const pending = (live ?? (DEMO ? alerts : [])).filter((a) => !decisions[a.case_id]).length;
   const unread = notices.filter((n) => n.unread).length;
   const toggleTheme = useCallback(() => setTheme((x) => (x === "dark" ? "light" : "dark")), []);
   const toggleSide = useCallback(() => setSide((x) => !x), []);
@@ -175,7 +182,7 @@ function Console() {
   }, [toggleSide]);
 
   const exportAlerts = () => {
-    downloadCsv("alertes.csv", alerts.map((a) => ({ id: a.case_id, score: a.score, categorie: a.category, critique: !!a.critical, decision: decisions[a.case_id] ?? "" })));
+    downloadCsv("alertes.csv", (live ?? (DEMO ? alerts : [])).map((a) => ({ id: a.case_id, score: a.score, categorie: a.category, critique: !!a.critical, decision: decisions[a.case_id] ?? "" })));
     log({ action: t("export des alertes (CSV)", "alerts export (CSV)"), target: "alertes", status: "info" });
     toast({ tone: "success", title: t("Export prêt", "Export ready"), body: t("alertes.csv a été téléchargé.", "alertes.csv has been downloaded.") });
     setMenu("");

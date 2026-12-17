@@ -187,7 +187,8 @@ après le redémarrage. Tout se voit sur `/dashboard`.
 **Charge.** 132 requêtes par seconde, sans erreur. De 4 à 16 clients, le débit ne monte plus : un seul
 processus Python est saturé. C'est déjà environ 3 200 fois le volume prévu.
 
-**Latence des explications.** Médiane 12,8 s, p95 62,7 s : Qwen seul tient la cible, Mistral non. Solution
+**Latence des explications.** Sur trois mesures, médiane de 9 à 19 s et p95 de 40 à 74 s selon la machine. Qwen seul est proche
+de la cible de 15 s, Mistral est loin au-dessus. Solution
 proposée : calculer l'explication dès la création de l'alerte.
 
 **Rollback.** Une version volontairement cassée a été refusée par le smoke test ; la précédente est revenue en

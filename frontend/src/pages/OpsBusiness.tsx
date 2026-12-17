@@ -5,6 +5,8 @@ import { Cpu, Database, Gauge, Server, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Outage } from "../App";
 import { drift, latency } from "../demo/data";
+import { errorText } from "../backend";
+import { simulateOutage, useSupervision } from "../live";
 import { Badge, C, Card, CountUp, FeaturedIcon, Page, PageHead, Switch } from "../components/ui";
 import { useApp } from "../state";
 import { useAuth } from "../auth";
@@ -22,7 +24,9 @@ function Slider({ label, value, min, max, step, onChange, unit = "" }: { label: 
 
 export default function OpsBusiness({ outage, setOutage, mode = "business" }: { outage: Outage; setOutage: (o: Outage) => void; mode?: "business" | "system" }) {
   const sys = mode === "system";
-  const { toast, log, notify, t } = useApp();
+  const { toast, log, notify, t, lang } = useApp();
+  const live = useSupervision(); // null in demo mode
+  const metrics = live?.metrics, health = live?.health;
   const [p, setP] = useState({ alerts: 73080, minSaved: 3, review: 0.5, rate: 45, frauds: 14200, recallGain: 2, loss: 500, setup: 120000, run: 40000 });
   const set = (k: keyof typeof p) => (v: number) => setP({ ...p, [k]: v });
   const r = useMemo(() => {
@@ -34,19 +38,29 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
   const cost = { open: perHour * 0.011 * 500, closed: perHour * 0.989 * 0.2 * 300, degraded: 0.4 * perHour * 0.011 * 500 + perHour * 0.1 * (10 / 60) * 45 };
 
   const { can } = useAuth();
-  const flip = (k: keyof Outage) => (v: boolean) => {
+  const flip = (k: keyof Outage) => async (v: boolean) => {
     if (!can("simulate_outage")) { toast({ tone: "warning", title: t("Action non autorisée", "Action not allowed"), body: t("Votre rôle consulte cette page en lecture seule.", "Your role views this page read-only.") }); return; }
+    if (live) {
+      try { await simulateOutage(k, v); } catch (e) { toast({ tone: "error", title: errorText(e, lang) }); return; }
+      live.refresh();
+    }
     setOutage({ ...outage, [k]: v });
     log({ actor: "Monitoring", action: `${k === "detector" ? "détecteur" : "assistant LLM"} ${v ? "indisponible (simulation)" : "rétabli"}`, target: "système", status: v ? "escaladé" : "info" });
     toast({ tone: v ? "warning" : "success", title: v ? t("Panne simulée", "Outage simulated") : t("Service rétabli", "Service restored"), body: v ? t("Le mode dégradé est actif dans toute la console.", "Degraded mode is active across the console.") : t("Retour au fonctionnement normal.", "Back to normal operation.") });
     if (v) notify({ title: `${k === "detector" ? "Détecteur" : "Assistant LLM"} indisponible`, body: "Mode dégradé activé (simulation).", en: { title: `${k === "detector" ? "Detector" : "LLM assistant"} unavailable`, body: "Degraded mode on (simulation)." }, to: "/ops", tone: "error" });
   };
-  const services: { name: string; desc: string; icon: LucideIcon; down: boolean; uptime: string }[] = [
-    { name: t("Détecteur LightGBM", "LightGBM detector"), desc: "/score · p95 430 ms", icon: Gauge, down: outage.detector, uptime: "99,95 %" },
-    { name: t("Assistant LLM", "LLM assistant"), desc: "Ollama · Qwen 1.5B + Mistral 7B", icon: Cpu, down: outage.llm, uptime: "99,4 %" },
-    { name: "API FastAPI", desc: "/explain · /health · /metrics", icon: Server, down: false, uptime: "99,98 %" },
-    { name: "PostgreSQL", desc: t("alertes, explications, journal", "alerts, explanations, log"), icon: Database, down: false, uptime: "100 %" },
+  const score = metrics?.latences["POST /score"], expl = metrics?.latences["POST /explain"];
+  const measured = (l?: { n: number; p95_ms: number }) => (!live ? t("Données d'exemple", "Example data") : l ? `p95 ${Math.round(l.p95_ms).toLocaleString("fr-FR")} ms · ${l.n} ${t("requêtes", "requests")}` : t("aucune requête mesurée", "no request measured"));
+  const services: { name: string; desc: string; icon: LucideIcon; down: boolean; state: string }[] = [
+    { name: t("Détecteur LightGBM", "LightGBM detector"), desc: health?.services.detecteur.version ?? "/score", icon: Gauge, down: outage.detector, state: measured(score) },
+    { name: t("Assistant LLM", "LLM assistant"), desc: "Ollama · Qwen 1.5B + Mistral 7B", icon: Cpu, down: outage.llm, state: measured(expl) },
+    { name: "API FastAPI", desc: "/explain · /health · /metrics", icon: Server, down: !!live && !live.reachable, state: live ? `${Object.values(metrics?.latences ?? {}).reduce((a, l) => a + l.erreurs_5xx, 0)} ${t("erreur(s) serveur", "server error(s)")}` : measured() },
+    { name: t("Base de données", "Database"), desc: t("alertes, explications, journal", "alerts, explanations, log"), icon: Database, down: health?.services.base.etat === "panne", state: live ? `${metrics?.detection.ecritures_perdues ?? 0} ${t("écriture(s) perdue(s)", "lost write(s)")}` : measured() },
   ];
+  const routes = Object.entries(metrics?.latences ?? {}).filter(([r]) => /score|explain|alerts|metrics|health/.test(r)).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
+  const driftRows = live
+    ? Object.entries(metrics?.derive.variables ?? {}).map(([feature, d]) => ({ feature, psi: d.psi })).sort((a, b) => b.psi - a.psi).slice(0, 6)
+    : drift;
 
   return (
     <Page>
@@ -61,13 +75,22 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
               <div className="row" style={{ justifyContent: "space-between" }}><FeaturedIcon icon={s.icon} tone={s.down ? "error" : "success"} /><Badge tone={s.down ? "error" : "success"} dot>{s.down ? t("Indisponible", "Unavailable") : t("Opérationnel", "Operational")}</Badge></div>
               <h3 style={{ marginTop: 16 }}>{s.name}</h3>
               <p className="muted t-sm">{s.desc}</p>
-              <p className="t-xs muted" style={{ marginTop: 8 }}>{t("Disponibilité 30 j", "30-day uptime")} : <b style={{ color: "var(--text)" }}>{s.uptime}</b></p>
+              <p className="t-xs muted" style={{ marginTop: 8 }}><b style={{ color: "var(--text)" }}>{s.state}</b></p>
             </div>
           </Card>
         ))}
       </div>
 
       <div className="grid g-2 mb">
+        {live ? (
+          <Card title={t("Latence par route", "Latency by route")} description={t("Mesurée par l'API depuis son démarrage. Seuil d'alerte de /score : 800 ms.", "Measured by the API since it started. Alert threshold for /score: 800 ms.")}>
+            {routes.length === 0 ? <p className="muted t-sm card-body">{t("Aucune requête mesurée pour l'instant.", "No request measured yet.")}</p> : (
+              <div className="table-wrap"><table>
+                <thead><tr><th>Route</th><th>{t("Requêtes", "Requests")}</th><th>p50</th><th>p95</th><th>{t("Erreurs", "Errors")}</th></tr></thead>
+                <tbody>{routes.map(([r, l]) => <tr key={r}><td className="mono">{r}</td><td className="num">{l.n}</td><td className="num">{l.p50_ms} ms</td><td className="num">{l.p95_ms} ms</td><td className="num">{l.erreurs_5xx}</td></tr>)}</tbody>
+              </table></div>)}
+          </Card>
+        ) : (
         <Card title={t("Latence p95 de /score", "p95 latency of /score")} description={t("Seuil d'alerte à 800 ms.", "Alert threshold at 800 ms.")}>
           <div className="card-body">
             <ResponsiveContainer width="100%" height={220}>
@@ -83,17 +106,18 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
             </ResponsiveContainer>
           </div>
         </Card>
+        )}
         <Card title={t("Dérive des données (PSI)", "Data drift (PSI)")} description={t("Au-delà de 0,2, le détecteur doit être réentraîné.", "Above 0.2, the detector must be retrained.")}>
           <div className="card-body">
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={drift} layout="vertical" margin={{ left: 8 }}>
-                <XAxis type="number" domain={[0, 0.3]} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
-                <YAxis type="category" dataKey="feature" width={120} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
+            {driftRows.length === 0 ? <p className="muted t-sm">{t("Pas encore assez de demandes : il en faut 500.", "Not enough applications yet: 500 are needed.")}</p> : <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={driftRows} layout="vertical" margin={{ left: 8 }}>
+                <XAxis type="number" domain={[0, live ? "auto" : 0.3]} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
+                <YAxis type="category" dataKey="feature" width={live ? 170 : 120} tickLine={false} axisLine={false} stroke={C.axis} fontSize={12} />
                 <ReferenceLine x={0.2} stroke={C.risk} strokeDasharray="4 4" />
                 <Tooltip contentStyle={{ borderRadius: 8 }} />
-                <Bar dataKey="psi" radius={[0, 4, 4, 0]} barSize={14}>{drift.map((d) => <Cell key={d.feature} fill={d.psi > 0.2 ? C.risk : C.brand} />)}</Bar>
+                <Bar dataKey="psi" radius={[0, 4, 4, 0]} barSize={14}>{driftRows.map((d) => <Cell key={d.feature} fill={d.psi > 0.2 ? C.risk : C.brand} />)}</Bar>
               </BarChart>
-            </ResponsiveContainer>
+            </ResponsiveContainer>}
           </div>
         </Card>
       </div>
@@ -117,7 +141,7 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
       </Card>
 
 {!sys && (
-      <Card title={t("Simulateur de ROI", "ROI simulator")} description={t("Formules du cahier des charges. Volume d'alertes mesuré (6 090 / mois), le reste est à justifier ; le gain de rappel vient de H1.", "Formulas from the specification. Alert volume is measured (6,090 / month); the rest are assumptions to justify; the recall gain comes from H1.")}>
+      <Card title={t("Simulateur de ROI", "ROI simulator")} description={t("Formules du cahier des charges. Volume d'alertes mesuré par l'équipe (6 090 / mois), le reste est une hypothèse à justifier ; le gain de rappel vient de H1.", "Formulas from the specification. Alert volume is measured (6,090 / month); the rest are assumptions to justify; the recall gain comes from H1.")}>
         <div className="card-body grid g-2" style={{ gap: 40 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <Slider label={t("Alertes par an", "Alerts per year")} value={p.alerts} min={30000} max={150000} step={1000} onChange={set("alerts")} />

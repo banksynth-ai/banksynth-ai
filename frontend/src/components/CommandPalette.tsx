@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { useNavigate } from "react-router-dom";
 import { CornerDownLeft, FileWarning, Moon, Search } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { alerts } from "../demo/data";
+import { useAlerts } from "../live";
 import { useApp } from "../state";
 
 export interface PaletteNav { to: string; label: string; icon: LucideIcon }
@@ -13,6 +13,7 @@ export default function CommandPalette({ nav, onClose, toggleTheme }: { nav: Pal
   const [i, setI] = useState(0);
   const go = useNavigate();
   const { t } = useApp();
+  const alerts = useAlerts();
 
   const items = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -20,7 +21,7 @@ export default function CommandPalette({ nav, onClose, toggleTheme }: { nav: Pal
     const al = alerts.map((a) => ({ group: t("Alertes", "Alerts"), label: `${a.case_id} · score ${a.score.toFixed(2)} · ${a.category.replace("_", " ")}`, icon: FileWarning, run: () => go(`/alertes?id=${a.case_id}`) }));
     const actions = [{ group: "Actions", label: t("Changer de thème", "Switch theme"), icon: Moon, run: toggleTheme }];
     return [...pages, ...actions, ...al].filter((x) => !s || x.label.toLowerCase().includes(s)).slice(0, 14);
-  }, [q, nav, go, toggleTheme, t]);
+  }, [q, nav, go, toggleTheme, t, alerts]);
 
   useEffect(() => { setI(0); }, [q]);
   useEffect(() => {

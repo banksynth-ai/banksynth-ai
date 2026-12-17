@@ -96,9 +96,9 @@ Statut : **mesuré**, moyenne ± écart-type sur 5 graines.
 |---|---|---|
 | Alertes sur le mois 6 (modèle de l'API) | 6 105, dont 12,6 % de vraies fraudes (dossier : 6 090 et 12,5 %) | mesuré |
 | p95 de `/score`, 2 000 demandes, Docker sur PC | 49 ms (mois 6) et 84 ms (mois 7) ; objectif 500 ms | mesuré |
-| `/explain`, 30 alertes factices, GitHub 4 vCPU sans GPU | médiane 12,8 s, p95 **62,7 s** ; **cible de 15 s non atteinte** | mesuré |
-| dont Qwen 1.5B seul accepté (22 alertes sur 30) | p95 d'un appel à A : 13,8 s | mesuré |
-| dont passage par Mistral 7B (8 alertes sur 30) | p95 d'un appel à B : 55,7 s | mesuré |
+| `/explain`, 30 alertes factices, 3 mesures, GitHub 4 vCPU sans GPU | médiane 9 à 19 s, p95 **40 à 74 s** ; **cible de 15 s non atteinte** | mesuré |
+| dont appels à Qwen 1.5B | p95 de 10 à 22 s | mesuré |
+| dont appels à Mistral 7B (8 ou 9 alertes sur 30) | p95 de 35 à 59 s | mesuré |
 | Premier essai, avant d'indiquer la règle des deux sens à Qwen | rejet de A 80 %, p95 77 s (autre mélange d'alertes) | mesuré |
 | Charge de `/score`, 4 puis 16 clients | 132 req/s, p95 44 puis 155 ms, 0 erreur | mesuré |
 | Énergie de `/explain` (kWh) | | **à mesurer** ; voir le banc d'essai de M4 |
@@ -208,7 +208,7 @@ disque.
 
 ## 9. Ce qu'il te reste à faire
 
-1. **Décider avec M4 d'un calcul de l'explication en arrière-plan** : le p95 de `/explain` est de 62,7 s
+1. **Décider avec M4 d'un calcul de l'explication en arrière-plan** : le p95 de `/explain` va de 40 à 74 s
    pour une cible de 15 s (voir `docs/readiness.md`). Le VPS est **optionnel** : les consignes ECE
    n'imposent ni achat cloud ni déploiement public. Son guide reste dans `docs/deploiement_vps.md`.
 2. **Relire le code** et `docs/M3_explication.md` : tu dois pouvoir tout défendre à l'oral.
