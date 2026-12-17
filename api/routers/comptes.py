@@ -20,6 +20,7 @@ from sqlalchemy import delete, func, select, update
 from api.espace_deps import (
     MessagerieDep,
     Moi,
+    RouteValidee,
     SessionEspace,
     exiger,
     ident_utilisateur,
@@ -44,7 +45,7 @@ from banksynth.espace.tables import (
     Utilisateur,
 )
 
-router = APIRouter(tags=["comptes"])
+router = APIRouter(tags=["comptes"], route_class=RouteValidee)
 Admin = Annotated[Utilisateur, Depends(exiger("admin"))]
 NOMS_ROLES = {
     "analyst": "Analyste",

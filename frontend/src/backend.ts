@@ -21,11 +21,12 @@ export function setToken(t: string | null) {
 export const hasToken = () => !!token;
 
 export async function api<T = unknown>(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+  const used = token; // a 401 on an older token must not end the new session
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { ...(body !== undefined ? { "Content-Type": "application/json" } : {}), ...(used ? { Authorization: `Bearer ${used}` } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -36,7 +37,7 @@ export async function api<T = unknown>(method: "GET" | "POST" | "PATCH" | "PUT" 
   if (!res.ok) {
     const err = new ApiError(res.status, (data as { detail?: unknown }).detail ?? data);
     // Expired or revoked session: the auth layer listens and goes back to the sign-in page.
-    if (res.status === 401 && token && !path.startsWith("/auth/connexion")) window.dispatchEvent(new CustomEvent("bs-unauthorized", { detail: err.reason }));
+    if (res.status === 401 && used && used === token && !path.startsWith("/auth/connexion")) window.dispatchEvent(new CustomEvent("bs-unauthorized", { detail: err.reason }));
     else if (res.status >= 400 && res.status !== 401) window.dispatchEvent(new CustomEvent("bs-api-error", { detail: err }));
     throw err;
   }
