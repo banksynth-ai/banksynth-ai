@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
@@ -34,10 +35,21 @@ def iso(d: datetime | None) -> str | None:
     return d.isoformat().replace("+00:00", "Z") if d else None
 
 
+_VERROU = threading.Lock()
+
+
 def _preparer(request: Request) -> None:
+    """Crée les tables et les comptes une seule fois, même avec des requêtes simultanées."""
     etat = request.app.state
     if getattr(etat, "espace_pret", False):
         return
+    with _VERROU:
+        if getattr(etat, "espace_pret", False):
+            return
+        _initialiser(etat)
+
+
+def _initialiser(etat) -> None:
     services = etat.services
     creer_tables(services.moteur)  # idempotent : ajoute seulement les tables manquantes
     with services.sessions.begin() as s:
