@@ -1,6 +1,6 @@
 // Sign-in, forgotten password and forced password change.
 import { useEffect, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Languages, Lock, Mail, ShieldCheck, TriangleAlert, X } from "lucide-react";
@@ -8,33 +8,56 @@ import { DEMO_ACCOUNTS, getPolicy, passwordChecks, ROLES, useAuth } from "../aut
 import type { Role } from "../auth";
 import { useApp, logLocal, notifyLocal } from "../state";
 import "../landing.css";
-import imgAnalyst from "../assets/img/analyst.webp";
+import "../home.css";
+import "../auth.css";
+import imgHero from "../assets/img/hero.webp";
 
 function Shell({ children }: { children: ReactNode }) {
   const { t, lang, setLang } = useApp();
+  const steps: [string, string, string][] = [
+    [t("Règles", "Rules"), "precheck()", t("question sûre", "safe question")],
+    [t("Modèle A", "Model A"), "Qwen 1.5B", t("rédige", "drafts")],
+    [t("Vérificateur", "Verifier"), "SHAP · JSON", t("aucun fait inventé", "nothing invented")],
+    [t("Analyste", "Analyst"), t("décide", "decides"), t("trace d'audit", "audit trail")],
+  ];
   return (
-    <div className="auth">
-      <div className="auth-form-side">
-        <div className="auth-top">
-          <Link to="/" className="lp-logo"><span className="logo-mark"><ShieldCheck size={18} /></span>BankSynth AI</Link>
-          <button className="btn ghost sm" onClick={() => setLang(lang === "fr" ? "en" : "fr")}><Languages size={16} />{lang.toUpperCase()}</button>
-        </div>
-        <div className="auth-box">{children}</div>
-        <p className="auth-legal t-xs">{t("Console interne · environnement de démonstration · données synthétiques, aucune donnée client réelle.", "Internal console · demo environment · synthetic data, no real customer data.")}</p>
+    <div className="hp au">
+      <div className="au-bg" aria-hidden="true">
+        <img src={imgHero} alt="" />
+        <span className="au-orb a" /><span className="au-orb b" /><span className="au-grid" />
       </div>
-      <aside className="auth-art" aria-hidden="true">
-        <img className="auth-photo" src={imgAnalyst} alt="" />
-        <div className="auth-art-inner">
-          <div className="auth-quote">
-            <span className="lp-eyebrow-dark">{t("Mesuré sur 90 réponses", "Measured on 90 answers")}</span>
-            <p className="auth-big">0</p>
-            <p className="auth-big-label">{t("réponse fausse montrée à un analyste par la cascade vérifiée", "wrong answers shown to an analyst by the verified cascade")}</p>
-          </div>
-          <div className="auth-badges">
-            <span>{t("Modèles 100 % locaux", "100% local models")}</span><span>{t("Accès par rôle", "Role-based access")}</span><span>{t("Journal d'audit", "Audit trail")}</span>
-          </div>
+      <header className="hp-wrap au-top">
+        <Link to="/" className="hp-logo"><span className="hp-mark"><ShieldCheck size={17} /></span>BankSynth</Link>
+        <div className="au-top-r">
+          <button className="hp-lang" onClick={() => setLang(lang === "fr" ? "en" : "fr")} aria-label={t("Changer de langue", "Change language")}><Languages size={16} />{lang.toUpperCase()}</button>
+          <Link to="/" className="hp-btn ghost sm"><ArrowLeft size={16} />{t("Accueil", "Home")}</Link>
         </div>
-      </aside>
+      </header>
+      <main className="hp-wrap au-main">
+        <motion.section className="au-pitch" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [0.22, 1, 0.36, 1] }}>
+          <span className="au-pill"><i />{t("Espace collaborateurs · accès sécurisé", "Staff workspace · secure access")}</span>
+          <h1>{t("Chaque alerte,", "Every alert,")} <em>{t("expliquée", "explained")}</em> {t("avant d'être jugée.", "before it is judged.")}</h1>
+          <p className="hp-p">{t("Connectez-vous pour traiter les alertes du détecteur. L'assistant explique, le vérificateur contrôle, et la décision reste la vôtre.", "Sign in to work the detector's alerts. The assistant explains, the verifier checks, and the decision stays yours.")}</p>
+          <div className="au-live" aria-hidden="true">
+            <div className="au-live-head"><span>{t("Alerte", "Alert")} <b>BAF-859352</b> · {t("mois 6", "month 6")}</span><span className="au-score">0,94</span></div>
+            <div className="au-steps">
+              {steps.map(([title, sub, note], i) => (
+                <div key={title} className="au-step" style={{ "--i": i } as CSSProperties}><b>{title}</b>{sub}<div style={{ fontSize: 11, marginTop: 2 }}>{note}</div></div>
+              ))}
+            </div>
+            <div className="au-bar"><span /></div>
+          </div>
+          <div className="au-trust">
+            <span><Lock size={15} />{t("Mots de passe chiffrés (PBKDF2)", "Hashed passwords (PBKDF2)")}</span>
+            <span><ShieldCheck size={15} />{t("Accès par rôle", "Role-based access")}</span>
+            <span><KeyRound size={15} />{t("Modèles 100 % locaux", "100% local models")}</span>
+          </div>
+        </motion.section>
+        <motion.div className="au-card" initial={{ opacity: 0, y: 24, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: .6, delay: .12, ease: [0.22, 1, 0.36, 1] }}>
+          {children}
+          <div className="au-secure"><Lock size={14} />{t("Connexion chiffrée · chaque action est journalisée", "Encrypted sign-in · every action is logged")}</div>
+        </motion.div>
+      </main>
     </div>
   );
 }
@@ -112,18 +135,20 @@ export function Login() {
           <button className="btn primary auth-submit" disabled={busy || !email || !pw}>{busy ? t("Vérification…", "Checking…") : t("Se connecter", "Sign in")}<ArrowRight size={18} /></button>
         </form>
 
+        {mode === "demo" && <>
         <div className="auth-divider"><span>{t("Comptes de démonstration", "Demo accounts")}</span></div>
-        <div className="demo-accounts">
-          {DEMO_ACCOUNTS.map((a) => (
-            <button key={a.role} className={`demo-acc ${ROLES[a.role].tone}`} onClick={() => { setEmail(a.email); setPw(a.password); submit(undefined, a); }} disabled={busy}>
-              <b>{ROLES[a.role][lang]}</b><small>{ROLES[a.role][lang === "fr" ? "descFr" : "descEn"]}</small>
-            </button>
-          ))}
-        </div>
-        <p className="t-xs muted" style={{ marginTop: 12 }}>
-          {t("Mots de passe de démo : ", "Demo passwords: ")}<code>Analyste#2026</code>, <code>Superviseur#2026</code>, <code>Auditeur#2026</code>, <code>Admin#2026</code>
-          {mode === "demo" && <>{" · "}<button type="button" className="auth-reset" onClick={() => { try { ["bs-users", "bs-reset-requests", "bs-logins"].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ } window.location.reload(); }}>{t("Réinitialiser la démo", "Reset the demo")}</button></>}
-        </p>
+          <div className="demo-accounts">
+            {DEMO_ACCOUNTS.map((a) => (
+              <button key={a.role} className={`demo-acc ${ROLES[a.role].tone}`} onClick={() => { setEmail(a.email); setPw(a.password); submit(undefined, a); }} disabled={busy}>
+                <b>{ROLES[a.role][lang]}</b><small>{ROLES[a.role][lang === "fr" ? "descFr" : "descEn"]}</small>
+              </button>
+            ))}
+          </div>
+          <p className="t-xs muted" style={{ marginTop: 12 }}>
+            {t("Mots de passe de démo : ", "Demo passwords: ")}<code>Analyste#2026</code>, <code>Superviseur#2026</code>, <code>Auditeur#2026</code>, <code>Admin#2026</code>
+            {mode === "demo" && <>{" · "}<button type="button" className="auth-reset" onClick={() => { try { ["bs-users", "bs-reset-requests", "bs-logins"].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ } window.location.reload(); }}>{t("Réinitialiser la démo", "Reset the demo")}</button></>}
+          </p>
+        </>}
       </motion.div>
     </Shell>
   );

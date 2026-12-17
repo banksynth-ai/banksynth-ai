@@ -1,0 +1,93 @@
+/* Sign-in, forgotten password and reset pages: same dark, cinematic language as the home page. */
+.au {
+  /* console form components (.input, .btn, .ficon) read these variables: give them their dark values here */
+  --surface: rgba(15, 23, 42, .55); --surface-2: rgba(30, 41, 59, .6); --border: rgba(148, 163, 184, .18); --border-strong: rgba(148, 163, 184, .24);
+  --text: #F1F5F9; --text-2: #CBD5E1; --text-3: #94A3B8; --text-4: #7C8BA1; --brand-text: #93C5FD; --brand-300: #60A5FA;
+  --error-50: rgba(127, 29, 29, .35); --error-700: #FCA5A5; --warning-50: rgba(120, 53, 15, .35); --warning-700: #FCD34D;
+  --success-50: rgba(6, 78, 59, .4); --success-700: #6EE7B7; --shadow-xs: none;
+  position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100vh; overflow: hidden;
+}
+
+/* background: 3D render, two drifting lights, a dotted grid fading out */
+.au-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.au-bg img { position: absolute; right: -14%; top: 50%; width: min(980px, 95vw); transform: translateY(-50%); opacity: .5; filter: saturate(1.2) brightness(1.05);
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }
+.au-orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; }
+.au-orb.a { width: 520px; height: 520px; left: -160px; top: -120px; background: #1D4ED8; animation: au-drift 18s ease-in-out infinite alternate; }
+.au-orb.b { width: 420px; height: 420px; right: 8%; bottom: -180px; background: #0F766E; animation: au-drift 22s ease-in-out infinite alternate-reverse; }
+.au-grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(148,163,184,.22) 1px, transparent 1px); background-size: 28px 28px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 30% 40%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse 70% 60% at 30% 40%, #000 20%, transparent 75%); }
+@keyframes au-drift { to { transform: translate(90px, 60px) scale(1.12); } }
+
+.au-top { display: flex; justify-content: space-between; align-items: center; height: 84px; }
+.au-top-r { display: flex; align-items: center; gap: 6px; }
+
+.au-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 440px); gap: 64px; align-items: center; padding-bottom: 56px; }
+.au-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 999px; font-size: 13px; color: #CBD5E1;
+  background: rgba(255,255,255,.04); border: 1px solid var(--line); backdrop-filter: blur(10px); }
+.au-pill i { width: 7px; height: 7px; border-radius: 50%; background: #5EEAD4; box-shadow: 0 0 0 4px rgba(94,234,212,.15); }
+.au-pitch h1 { font-size: clamp(40px, 5vw, 66px); line-height: 1.02; margin: 22px 0 18px; max-width: 13ch; }
+.au-pitch .hp-p { font-size: 17px; max-width: 46ch; }
+
+/* live replay of the cascade on one real alert: four steps light up, then the loop starts again */
+.au-live { margin-top: 36px; max-width: 470px; padding: 18px; border-radius: 18px; background: rgba(15, 23, 42, .55); border: 1px solid var(--line);
+  backdrop-filter: blur(14px); box-shadow: 0 30px 60px -30px rgba(0,0,0,.8); }
+.au-live-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.au-live-head b { color: #fff; font-family: var(--mono); font-weight: 500; }
+.au-score { font-family: var(--mono); color: #FCA5A5; background: rgba(239,68,68,.12); padding: 2px 8px; border-radius: 6px; }
+.au-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.au-step { position: relative; padding: 10px 20px 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.02); font-size: 12.5px; color: var(--dim);
+  animation: au-step 8s infinite; animation-delay: calc(var(--i) * .9s); }
+.au-step b { display: block; color: #E2E8F0; font-weight: 600; font-size: 13px; }
+.au-step::after { content: "✓"; position: absolute; top: 8px; right: 9px; font-size: 11px; color: #5EEAD4; opacity: 0; animation: au-tick 8s infinite; animation-delay: calc(var(--i) * .9s); }
+.au-step.last { --c: #5EEAD4; }
+@keyframes au-step { 0%, 4% { border-color: var(--line); background: rgba(255,255,255,.02); }
+  10%, 78% { border-color: rgba(94,234,212,.45); background: rgba(94,234,212,.08); color: #CBD5E1; } 90%, 100% { border-color: var(--line); background: rgba(255,255,255,.02); } }
+@keyframes au-tick { 0%, 6% { opacity: 0; transform: scale(.6); } 12%, 78% { opacity: 1; transform: none; } 90%, 100% { opacity: 0; } }
+.au-bar { height: 3px; margin-top: 14px; border-radius: 3px; background: rgba(255,255,255,.06); overflow: hidden; }
+.au-bar span { display: block; height: 100%; width: 100%; transform-origin: left; background: linear-gradient(90deg, #3B82F6, #5EEAD4); animation: au-bar 8s linear infinite; }
+@keyframes au-bar { 0% { transform: scaleX(0); } 45% { transform: scaleX(1); } 80% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.au-trust { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 26px; font-size: 13px; color: var(--muted); }
+.au-trust span { display: inline-flex; align-items: center; gap: 7px; }
+.au-trust svg { color: #5EEAD4; }
+
+/* the form card */
+.au-card { position: relative; padding: 36px 34px 30px; border-radius: 24px; background: linear-gradient(180deg, rgba(13,20,38,.9), rgba(8,12,26,.94));
+  border: 1px solid rgba(148,163,184,.2); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.03) inset, 0 40px 80px -30px rgba(0,0,0,.85), 0 0 80px -30px rgba(37,99,235,.45); }
+.au-card::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, rgba(147,197,253,.55), transparent 35%, transparent 65%, rgba(94,234,212,.4));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.au-card .auth-title { font-size: 28px; color: #fff; letter-spacing: -0.03em; }
+.au-card .muted { color: var(--muted); }
+.au-card .auth-label { color: #CBD5E1; }
+.au-card .input { height: 48px; border-radius: 12px; background: rgba(2, 6, 23, .55); }
+.au-card .input:focus-within { border-color: #60A5FA; box-shadow: 0 0 0 4px rgba(59,130,246,.22); }
+.au-card .input input::placeholder { color: #64748B; }
+.au-card .btn.ghost { color: #94A3B8; }
+.au-card .btn.ghost:hover { background: rgba(255,255,255,.06); color: #fff; }
+.au-card .auth-submit { height: 50px; border-radius: 999px; border: 0; font-weight: 600; background: linear-gradient(180deg, #3B82F6, #1D4ED8);
+  box-shadow: 0 12px 30px -12px rgba(37,99,235,.95), inset 0 1px 0 rgba(255,255,255,.25); }
+.au-card .auth-submit:disabled { opacity: .45; box-shadow: none; }
+.au-card .auth-back { color: #94A3B8; }
+.au-card .auth-back:hover { color: #fff; }
+.au-card .auth-link { color: #93C5FD; }
+.au-card .pw-checks li { color: #94A3B8; }
+.au-card .pw-checks li.ok { color: #6EE7B7; }
+.au-card .ficon, .au-card .ficon.brand { background: rgba(59,130,246,.14); color: #93C5FD; box-shadow: 0 0 0 8px rgba(59,130,246,.06); }
+.au-card .ficon.success { background: rgba(16,185,129,.14); color: #6EE7B7; box-shadow: 0 0 0 8px rgba(16,185,129,.06); }
+.au-card .ficon.error, .au-card .ficon.warning { background: rgba(245,158,11,.14); color: #FCD34D; box-shadow: 0 0 0 8px rgba(245,158,11,.06); }
+.au-secure { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--dim); }
+.au-secure svg { color: #5EEAD4; }
+
+@media (max-width: 980px) {
+  .au-main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 8px; }
+  .au-pitch { text-align: left; }
+  .au-live { display: none; }
+  .au-pitch h1 { font-size: 40px; }
+}
+.au-card .demo-acc { background: rgba(255,255,255,.03); border-color: var(--line); color: #E2E8F0; }
+.au-card .demo-acc:hover { background: rgba(255,255,255,.07); }
+.au-card .demo-acc small { color: #94A3B8; }
+.au-card .auth-divider { color: #64748B; }
+.au-card .auth-divider::before, .au-card .auth-divider::after { background: var(--line); }

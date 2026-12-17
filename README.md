@@ -185,6 +185,11 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 
 ### Accounts, e-mails and database (staff workspace)
 
+**Signing in.** The sign-in page of the real application shows no demo shortcut. Four demo accounts are created on the first start: `analyste@banksynth.demo` / `Analyste#2026`, `superviseur@banksynth.demo` / `Superviseur#2026`, `auditeur@banksynth.demo` / `Auditeur#2026`, `admin@banksynth.demo` / `Admin#2026`. Each member can create a personal account with a real e-mail:
+- from the terminal: `creer_compte.bat` (Windows) or `python scripts/creer_compte.py`, which asks for the e-mail, the name, the role and the password (typed, never displayed);
+- or from Administration → Add a user: the person gets an invitation e-mail and chooses the password.
+
+
 Everything is enforced **server-side** in FastAPI and stored in **PostgreSQL** (SQLite for tests), in the same database as M3's tables: `utilisateurs`, `jetons`, `connexions`, `demandes_reinitialisation`, `reglages`, `notifications`, `courriels`, `journal_actions`, `reclamations`, `escalades`, `annonces`, `notes_cas` (`src/banksynth/espace/`, routes in `api/routers/comptes.py` and `api/routers/espace.py`).
 
 - **Passwords**: PBKDF2-SHA256 (240,000 iterations, random salt). Session, reset and invitation tokens are 32 random bytes; only their SHA-256 is stored.
