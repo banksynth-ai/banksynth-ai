@@ -1,0 +1,64 @@
+{
+  "statut": "mesuré",
+  "demandes": "factices, non représentatives (trop de facteurs opposés)",
+  "machine": "GitHub Actions, 4 vCPU, 15 Go, AMD EPYC 7763 64-Core Processor",
+  "cpu": 4,
+  "commit": "e3bd1a5",
+  "explain": {
+    "latence": {
+      "n": 30,
+      "p50_s": 70.3,
+      "p95_s": 77.0,
+      "max_s": 80.9
+    },
+    "statuts": {
+      "abstain": 24,
+      "explain": 6
+    },
+    "routes": {
+      "B": 24,
+      "A": 6
+    },
+    "appels_par_alerte": 1.8,
+    "taux_rejet_a": 0.8,
+    "motifs": {
+      "missing_direction": 39,
+      "llm_error": 9,
+      "wrong_effect": 1
+    },
+    "latence_par_role": {
+      "A": {
+        "n": 30,
+        "p50_s": 15.1,
+        "p95_s": 19.5,
+        "max_s": 20.8
+      },
+      "B": {
+        "n": 24,
+        "p50_s": 58.3,
+        "p95_s": 60.1,
+        "max_s": 60.1
+      }
+    }
+  },
+  "modeles_seuls": {
+    "mistral:7b": {
+      "n": 10,
+      "p50_s": 35.2,
+      "p95_s": 72.3,
+      "max_s": 80.2,
+      "erreurs": 0,
+      "conformes": 1,
+      "tokens_out_moyen": 171.0
+    },
+    "qwen2.5:7b": {
+      "n": 10,
+      "p50_s": 48.7,
+      "p95_s": 73.6,
+      "max_s": 75.8,
+      "erreurs": 0,
+      "conformes": 1,
+      "tokens_out_moyen": 152.0
+    }
+  }
+}

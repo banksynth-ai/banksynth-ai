@@ -5,8 +5,9 @@
 1. POST /explain sur n alertes : chaîne complète (API, cascade de M4, base).
 2. Modèles B candidats appelés seuls : la cascade ne les appelle que si A est rejeté.
 
-Les demandes sont FACTICES (aucune ligne BAF). Les latences sont mesurées ; les taux de rejet sont
-indicatifs, le banc d'essai de M4 fait foi.
+Les demandes sont FACTICES (aucune ligne BAF), mais la part d'alertes avec 0, 1 ou plusieurs
+facteurs qui réduisent le risque suit celle des 6 105 vraies alertes du mois 6.
+Les latences sont mesurées ; les taux de rejet sont indicatifs, le banc d'essai de M4 fait foi.
 """
 
 from __future__ import annotations
@@ -44,18 +45,31 @@ def resume(durees_s: list[float]) -> dict[str, Any]:
             "max_s": round(max(durees_s), 1)}
 
 
+# Part des vraies alertes du mois 6 selon le nombre de facteurs négatifs du top-5 (mesuré) :
+# 3 438, 2 508 et 159 sur 6 105. « 2 » veut dire « 2 ou plus ».
+PARTS_NEGATIFS = {0: 0.563, 1: 0.411, 2: 0.026}
+
+
 def creer_alertes(api: str, n: int) -> list[dict[str, Any]]:
-    """Envoie des demandes factices jusqu'à obtenir n alertes."""
-    alertes = []
+    """Envoie des demandes factices jusqu'à obtenir n alertes, dans les proportions réelles."""
+    reste = {k: round(p * n) for k, p in PARTS_NEGATIFS.items()}
+    reste[0] += n - sum(reste.values())
+    alertes: list[dict[str, Any]] = []
     for i, ligne in make_fake_baf(n_rows=200 * n, seed=11).iterrows():
         r = requests.post(f"{api}/score", timeout=30, json={
             "application_id": f"FACTICE-{i}", "month": 6, "demande": vers_json(ligne)})
         r.raise_for_status()
-        if r.json()["alerte"]:
-            alertes.append(r.json())
+        alerte = r.json()
+        if not alerte["alerte"]:
+            continue
+        negatifs = min(sum(f["shap"] < 0 for f in alerte["shap_top5"]), 2)
+        if reste[negatifs] > 0:
+            reste[negatifs] -= 1
+            alertes.append(alerte)
             if len(alertes) == n:
                 break
-    return alertes
+    # Ordre mélangé : les premiers cas servent aussi aux modèles testés seuls.
+    return [alertes[i] for i in np.random.default_rng(0).permutation(len(alertes))]
 
 
 def mesurer_api(api: str, alertes: list[dict[str, Any]]) -> tuple[dict[str, Any], list[Any]]:

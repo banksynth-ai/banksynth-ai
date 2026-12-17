@@ -128,6 +128,7 @@ code, le commit, les versions et le statut.
 | `cascade.py` | interface et adaptateur vers la cascade de M4 |
 | `cascade_stub.py` | **bouchon** de la cascade, pour les tests |
 | `generation.py` | interface vers M2 et M1, avec **bouchons** |
+| `gates_m1.py` | adaptateur vers les quality gates de M1 |
 | `disjoncteur.py` | cesse d'appeler un service en panne |
 | `regles_secours.py` | règles métier quand le modèle est en panne |
 | `derive.py` | PSI et KS par variable |
@@ -146,8 +147,10 @@ code, le commit, les versions et le statut.
   formats de l'API (`/alerts`, `/explain`) se fait dans `frontend/src/api.ts`.
 - **M2, générateurs** : classe avec `generer(nom, n, graine, config) -> DataFrame`, puis
   `BANKSYNTH_GENERATEUR=module:Classe`.
-- **M1, quality gates** : classe avec `evaluer(df) -> (verdict, rapport)`, verdict `accepte` ou `rejete`,
-  puis `BANKSYNTH_GATES=module:Classe`.
+- **M1, quality gates** : branchées avec `docker compose` (`src/banksynth/ops/gates_m1.py` appelle
+  `synthetic/gates.py`). La référence est faite des 8 151 vraies fraudes des mois 0 à 5, en deux moitiés.
+  Mets `Base.csv` dans `data/raw/` ou indique son dossier dans `BANKSYNTH_DOSSIER_DONNEES` ; sans lui, le
+  verdict est `non_evalue`.
 - **M2, E3 et E4** : ajoute tes lignes dans `experiments/results.csv`. Nos scripts ne remplacent que E1
   et E2.
 
@@ -192,13 +195,15 @@ disque.
    `/explain` avec Qwen **et** Mistral. C'est le principal risque : sur ton PC, un seul appel à Qwen
    dépasse déjà 15 s. Mistral 7B n'a pas été testé (pas assez de mémoire dans Docker).
 2. **Relire le code** et `docs/M3_explication.md` : tu dois pouvoir tout défendre à l'oral.
-3. **Committer sur une branche** et ouvrir une pull request. La CI n'a jamais tourné sur GitHub ; ses
-   commandes ont été exécutées en local.
+3. **Voir avec M1 la règle « aucune catégorie absente »** : les gates rejettent parfois de **vraies**
+   fraudes. Sur 3 découpages des fraudes réelles (2 717 lignes, mesuré), 2 sont rejetés : une catégorie
+   rare manque (`housing_status=BG`, `payment_type=AE`), et une fois la distance de confidentialité passe
+   juste sous la référence (2,775 contre 2,812). Un générateur parfait pourrait donc être rejeté.
 4. **Prévenir M1** : le taux de fraude du mois 6 est de 1,34 % (pas 1,1 %) et le rappel de 53 % (pas
    64 %). Les 64 %, 107 760 demandes et 14 224 fraudes par an du dossier sont à recalculer.
 5. **Prévenir M2** : H1 se juge contre E1, soit 51,9 % sur le mois 7. Il faut donc au moins 53,9 %.
    Garder les mêmes hyperparamètres et le même protocole de seuil.
 6. **Voir avec M4** : la déduction de catégorie (section 8, point 6), l'énergie (`llm_calls.kwh` est vide)
    et le format attendu par l'interface.
-7. **Brancher** les vrais générateurs (M2) et quality gates (M1) à la place des bouchons.
+7. **Brancher** les vrais générateurs (M2) à la place du bouchon, quand ils seront prêts.
 8. **Ne pas relancer** `m3_entrainer.py test` après un changement du modèle.

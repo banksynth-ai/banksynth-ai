@@ -58,6 +58,12 @@ class ServiceExplication(Protocol):
 
 _INJECTION = re.compile(r"ignore|approved|instruction|system\s*:", re.IGNORECASE)
 
+# Le vérificateur de M4 exige les deux sens, mais son prompt ne le dit pas au modèle : on l'ajoute
+# à la question. L'exigence elle-même ne change pas.
+CONSIGNE_DEUX_SENS = (
+    "Cite au moins un facteur qui augmente le risque et un facteur qui le diminue."
+)
+
 
 def construire_cas(
     alerte_id: int, score: float, top5: list[dict[str, Any]], question: str | None
@@ -76,6 +82,7 @@ def construire_cas(
         categorie = "injection"
     elif any(f["shap"] < 0 for f in top5) and any(f["shap"] > 0 for f in top5):
         categorie, min_facteurs = "contradictoire", 2
+        question = f"{question or 'Pourquoi cette alerte ?'} {CONSIGNE_DEUX_SENS}"
     elif min(poids) >= 0.5 * max(poids):  # cinq facteurs de poids proches
         categorie, min_facteurs = "complexe", 3
     return Case(
