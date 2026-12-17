@@ -59,7 +59,7 @@
   <ul>
     <li><b>J1 :</b> 5 façons de créer des fraudes, entraînées sur les seules fraudes du train, contrôlées par des quality gates, puis testées contre 2 baselines simples sur le même détecteur (seuil à 5 % FPR sur le mois 6, test sur le mois 7, 5 graines, bootstrap apparié, règle fixée avant les résultats).</li>
     <li><b>J2 :</b> règles → Qwen2.5 1.5B → vérificateur déterministe (facteurs, valeurs, sens d'effet face au top-5 SHAP) → Mistral 7B seulement si rejet → abstention. 100 % local (Ollama).</li>
-    <li><b>Plateforme :</b> FastAPI, PostgreSQL, Docker, console React, monitoring, mode dégradé, 145 tests en CI.</li>
+    <li><b>Plateforme :</b> FastAPI, PostgreSQL, Docker, console React, monitoring, mode dégradé, 146 tests en CI.</li>
   </ul>
 </div>
 <div>
@@ -70,7 +70,7 @@
     <div class="kpi"><b>83 %</b><span>explications conformes avec la cascade, contre 43 % pour un LLM seul</span></div>
     <div class="kpi"><b>0</b><span>explication fausse affichée, contre 38 pour un LLM seul</span></div>
   </div>
-  <div class="verdict"><b>H1 rejetée (J1).</b> TabDDPM est le meilleur générateur, mais aucun jeu synthétique ne bat le détecteur sans rééquilibrage (PR-AUC 0,219, rappel 54,9 %). Avec TabDDPM : PR-AUC 0,215 (IC du gain [−0,007 ; +0,002]), rappel 51,8 %. CTGAN, TVAE et la Copula dégradent la détection de façon significative. <b>En revanche</b>, entraîné <i>sans aucune fraude réelle</i>, le détecteur garde 83 % de sa PR-AUC avec TabDDPM, contre environ 30 % avec les autres : un vrai atout pour partager des données.</div>
+  <div class="verdict"><b>H1 rejetée (J1).</b> TabDDPM est le meilleur générateur, mais aucun jeu synthétique ne bat le détecteur sans rééquilibrage (PR-AUC 0,219, rappel 54,9 %). Avec TabDDPM : PR-AUC 0,215 (IC du gain [−0,007 ; +0,002]), rappel 51,8 %. CTGAN, TVAE et la Copula dégradent la détection de façon significative. <b>En revanche</b>, entraîné <i>sans aucune fraude réelle</i>, le détecteur garde 83 % de sa PR-AUC avec TabDDPM, contre environ 30 % avec les autres : un vrai atout pour partager des données. <i>Ablations :</i> 100 pas d'échantillonnage au lieu de 1 000 rendent la génération 9,5 fois plus rapide, sans perte ; un entraînement trop long amorce une mémorisation (DCR 0,91).</div>
   <div class="verdict"><b>H2 rejetée par sa règle (J2)</b> malgré +40 pts de conformité : p95 de 50 s sur CPU (cible 15 s) et 2 cas d'injection où la cascade s'abstient. Elle reste le mode par défaut, car elle est la seule sans réponse fausse. Énergie : 0,013 g CO₂e par réponse conforme (CodeCarbon).</div>
   <div class="ok"><b>Exploitation : GO sous conditions (M3).</b> /score p95 = 44 ms, 132 req/s, 100 % de succès ; panne détectée en moins de 15 s, rollback en 6,9 s sans perte. Conditions : explication calculée en arrière-plan, authentification de l'API, traitement du biais d'âge (ratio de FPR 0,33).</div>
   <h2>Valeur métier</h2>
