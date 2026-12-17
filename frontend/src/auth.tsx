@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 
 export type Role = "analyst" | "supervisor" | "auditor" | "admin";
-export type Page = "dashboard" | "alertes" | "assistant" | "lab" | "benchmark" | "ops" | "audit" | "parametres" | "admin" | "profil";
+export type Page = "dashboard" | "alertes" | "escalades" | "reclamations" | "assistant" | "lab" | "benchmark" | "ops" | "audit" | "annonces" | "parametres" | "admin" | "profil";
 export type Action = "decide" | "explain" | "block" | "export_audit" | "manage_users" | "edit_settings" | "simulate_outage" | "view_all_audit";
 
 export const ROLES: Record<Role, { fr: string; en: string; tone: "brand" | "blue" | "warning" | "success"; descFr: string; descEn: string }> = {
@@ -20,12 +20,15 @@ export const ROLES: Record<Role, { fr: string; en: string; tone: "brand" | "blue
 export const PAGES: Record<Page, Role[]> = {
   dashboard: ["analyst", "supervisor", "auditor", "admin"],
   alertes: ["analyst", "supervisor", "auditor"],
+  escalades: ["analyst", "supervisor", "auditor"],
+  reclamations: ["supervisor", "auditor"],
   assistant: ["analyst", "supervisor"],
   lab: ["supervisor", "auditor"],
   benchmark: ["supervisor", "auditor"],
   ops: ["supervisor", "auditor", "admin"],
   audit: ["analyst", "supervisor", "auditor", "admin"],
   parametres: ["analyst", "supervisor", "auditor", "admin"],
+  annonces: ["admin"],
   admin: ["admin"],
   profil: ["analyst", "supervisor", "auditor", "admin"],
 };
@@ -45,7 +48,7 @@ export const ACTIONS: Record<Action, Role[]> = {
 export interface User {
   id: string; name: string; email: string; role: Role; team: string;
   hash: string; status: "active" | "locked" | "disabled"; failed: number; mustChange: boolean;
-  lastLogin?: string; createdAt: string;
+  lastLogin?: string; createdAt: string; photo?: string; phone?: string;
 }
 export interface ResetRequest { id: number; email: string; userId?: string; at: string; status: "pending" | "done" | "unknown" }
 export interface LoginEvent { id: number; at: string; email: string; ok: boolean; reason?: string }
@@ -120,7 +123,9 @@ interface AuthCtx {
   setStatus: (userId: string, status: User["status"]) => void;
   setRole: (userId: string, role: Role) => void;
   addUser: (u: { name: string; email: string; role: Role; team: string }) => Promise<string>;
-  updateProfile: (patch: Partial<Pick<User, "name" | "team">>) => void;
+  updateProfile: (patch: Partial<Pick<User, "name" | "team" | "photo" | "phone">>) => void;
+  updateUser: (userId: string, patch: Partial<Pick<User, "name" | "email" | "team" | "role" | "phone">>) => void;
+  deleteUser: (userId: string) => void;
   can: (a: Action) => boolean;
   sees: (p: Page) => boolean;
 }
@@ -229,7 +234,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUsers((all) => [...all, nu]);
     return pw;
   }, []);
-  const updateProfile = useCallback((patch: Partial<Pick<User, "name" | "team">>) => {
+  const updateUser = useCallback((userId: string, patch: Partial<Pick<User, "name" | "email" | "team" | "role" | "phone">>) =>
+    setUsers((all) => all.map((x) => (x.id === userId ? { ...x, ...patch, email: (patch.email ?? x.email).trim().toLowerCase() } : x))), []);
+  const deleteUser = useCallback((userId: string) => setUsers((all) => all.filter((x) => x.id !== userId)), []);
+  const updateProfile = useCallback((patch: Partial<Pick<User, "name" | "team" | "photo" | "phone">>) => {
     if (!user) return;
     setUsers((all) => all.map((x) => (x.id === user.id ? { ...x, ...patch } : x)));
   }, [user]);
@@ -239,8 +247,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthCtx>(() => ({
     ready, user, users, requests, history, expired, login, logout, requestReset, changePassword,
-    resetPassword, setStatus, setRole, addUser, updateProfile, can, sees,
-  }), [ready, user, users, requests, history, expired, login, logout, requestReset, changePassword, resetPassword, setStatus, setRole, addUser, updateProfile, can, sees]);
+    resetPassword, setStatus, setRole, addUser, updateProfile, updateUser, deleteUser, can, sees,
+  }), [ready, user, users, requests, history, expired, login, logout, requestReset, changePassword, resetPassword, setStatus, setRole, addUser, updateProfile, updateUser, deleteUser, can, sees]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

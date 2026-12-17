@@ -7,6 +7,9 @@ import { activity, alerts, alertsDaily, alertsMonthly, routeMix, sparks } from "
 import { Avatar, Badge, ButtonGroup, C, Card, downloadCsv, FeaturedIcon, Metric, Page, PageHead, ScoreBar } from "../components/ui";
 import { CATEGORY } from "../i18n";
 import { useApp } from "../state";
+import { SEED_ANNOUNCEMENTS, useCollection } from "../store";
+import type { Announcement } from "../store";
+import { LEVEL } from "./Announcements";
 
 const FEED_ICON = { explain: Bot, refused: Ban, decision: Gavel, escalate: ShieldAlert, note: NotebookPen, drift: Radar } as const;
 const FEED_TONE = { explain: "brand", refused: "error", decision: "success", escalate: "warning", note: "gray", drift: "warning" } as const;
@@ -18,13 +21,15 @@ export default function Dashboard() {
   const series = range === "12m" ? alertsMonthly : range === "30d" ? alertsDaily : alertsDaily.slice(-7);
   const recent = useMemo(() => [...alerts].sort((a, b) => b.score - a.score).slice(0, 6), []);
   const ago = (m: number) => (m < 60 ? t(`il y a ${m} min`, `${m} min ago`) : t(`il y a ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`));
+  const { items: anns } = useCollection<Announcement>("bs-announcements", SEED_ANNOUNCEMENTS);
+  const pinned = anns.filter((a) => a.pinned);
   const isMember = (w: string) => team.some((m) => m.name === w) || !["Assistant", "Agent", "Règles", "Rules", "Monitoring", "Détecteur", "Detector"].includes(w);
 
   return (
     <Page>
       <PageHead
-        title={t("Tableau de bord de l'équipe", "Team dashboard")}
-        description={t(`Alertes de fraude à l'ouverture de compte, assistant d'explication et santé du système. Connecté : ${me.name}.`, `Account-opening fraud alerts, the explanation assistant and system health. Signed in: ${me.name}.`)}
+        title={t(`Bonjour ${me.name.split(" ")[0]}`, `Hello ${me.name.split(" ")[0]}`)}
+        description={t(`Alertes de fraude à l'ouverture de compte, assistant d'explication et santé du système · ${me.role.fr}.`, `Account-opening fraud alerts, the explanation assistant and system health · ${me.role.en}.`)}
         actions={<>
           <button className="btn" onClick={() => {
             downloadCsv("alertes.csv", alerts.map((a) => ({ id: a.case_id, score: a.score, categorie: a.category, critique: !!a.critical })));
@@ -34,6 +39,13 @@ export default function Dashboard() {
           <button className="btn primary" onClick={() => go("/alertes")}><FileWarning size={18} />{t("Traiter les alertes", "Review alerts")}</button>
         </>}
       />
+      {pinned.map((a) => (
+        <div key={a.id} className={`ann-banner ${a.level}`} role="status">
+          <span className={`badge ${LEVEL[a.level].tone}`}><i className="dot" />{LEVEL[a.level][lang]}</span>
+          <div><b>{a.title}</b><span className="muted"> · {a.body}</span></div>
+          <span className="t-xs muted" style={{ marginLeft: "auto", whiteSpace: "nowrap" }}>{a.author}</span>
+        </div>
+      ))}
 
       <div className="grid g-4 mb">
         <Metric id="m1" title={t("Alertes ce mois", "Alerts this month")} value={6090} trend={4.2} good="down" spark={sparks.alerts} sparkColor={C.brand} trendLabel={t("vs mois dernier", "vs last month")} />

@@ -174,7 +174,7 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 
 <p align="center"><img src="assets/screenshots/overview.png" alt="Dashboard" width="900"></p>
 
-**Public home page, sign-in and roles.** The app opens on a home page that explains the product with the measured results and an interactive replay of the cascade. The console sits behind a sign-in page, as in a bank's internal tool:
+**Public home page, sign-in and roles.** The app opens on a home page in a navy banking style, with real screenshots of the console (browser and phone mock-ups), the measured results, a screen per role and an interactive replay of the cascade. The console sits behind a sign-in page, as in a bank's internal tool:
 
 | Role | Sees | Can do | Cannot do |
 |---|---|---|---|
@@ -182,6 +182,8 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 | Supervisor | + benchmark, synthetic lab, operations | Sign off blocks, simulate an outage | Manage accounts |
 | Auditor | Alerts (read-only), benchmark, lab, operations, full audit log | Export the audit log | Decide anything |
 | Administrator | Dashboard, operations, audit log, administration | Create accounts, assign roles, reset passwords, unlock accounts | Touch alerts |
+
+Every role also gets real create / read / update / delete screens: **escalations** (the analyst escalates from an alert, the supervisor confirms the block or releases it with a mandatory reason), **customer complaints** (a customer contests a block; the supervisor creates, updates, closes or deletes the case with a reasoned decision, the auditor reads), **case notes** on each alert (add, edit, delete your own), **announcements** published by the administrator and pinned on every dashboard, **user management** (create, edit, disable, delete) and a **profile** with photo upload, change and removal.
 
 Sign-in features: four demo accounts, lock-out after 3 failed attempts, sign-out after 15 minutes of inactivity, "forgot password" sent to the administrator (no e-mail link in an internal tool), temporary password that must be changed at first sign-in, password rules, sign-in history, permission matrix and "My profile" page. Notifications are filtered by role.
 

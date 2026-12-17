@@ -84,8 +84,8 @@ export const alertsMonthly = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil"
 
 /** Where explanations ended in the cascade (share of alerts). */
 export const routeMix = [
-  { name: "Modèle A validé", en: "Model A accepted", value: 71, color: "#7F56D9" },
-  { name: "Corrigé par B", en: "Corrected by B", value: 17, color: "#B692F6" },
+  { name: "Modèle A validé", en: "Model A accepted", value: 71, color: "#1D4ED8" },
+  { name: "Corrigé par B", en: "Corrected by B", value: 17, color: "#6090FA" },
   { name: "Règles (sans LLM)", en: "Rules (no LLM)", value: 8, color: "#12B76A" },
   { name: "Abstention", en: "Abstention", value: 4, color: "#F79009" },
 ];

@@ -6,6 +6,9 @@ import { CheckCircle2, FileSearch, Gavel, HelpCircle, Inbox, MessagesSquare, Sea
 import type { Outage } from "../App";
 import { DEMO, explain, getAlerts, recordDecision } from "../api";
 import { useAuth } from "../auth";
+import AlertNotes from "../components/AlertNotes";
+import { SEED_ESCALATIONS, useCollection } from "../store";
+import type { Escalation } from "../store";
 import { Badge, ButtonGroup, C, Card, Empty, FeaturedIcon, Page, PageHead, Trace } from "../components/ui";
 import type { StepState, Tone } from "../components/ui";
 import { CATEGORY, REASONS } from "../i18n";
@@ -49,6 +52,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
   const { decisions, decide, log, toast, notify, t, lang, me } = useApp();
   const { can } = useAuth();
   const readOnly = !can("decide");
+  const esc = useCollection<Escalation>("bs-escalations", SEED_ESCALATIONS);
   const en = lang === "en";
   const cat = (c: string) => CATEGORY[c][en ? 1 : 0];
   const dec = (d: Decision) => DECISION[d][en ? 1 : 0];
@@ -88,6 +92,10 @@ export default function Explainability({ outage }: { outage: Outage }) {
 
   const onDecide = (d: Decision) => {
     decide(sel, d);
+    if (d === "escalade" && !esc.items.some((e) => e.alertId === sel && e.status === "ouverte")) {
+      esc.create({ alertId: sel, from: me.name, reason: t("Escaladé depuis la page Alertes : validation du superviseur demandée.", "Escalated from the Alerts page: supervisor sign-off requested."), status: "ouverte" }, "ESC");
+      notify({ title: t(`Nouvelle escalade sur ${sel}`, `New escalation on ${sel}`), body: me.name, en: { title: `New escalation on ${sel}`, body: me.name }, to: "/escalades", tone: "warning", roles: ["supervisor"] });
+    }
     recordDecision(sel, d, me.name).catch(() => toast({ tone: "error", title: t("Décision non enregistrée côté serveur", "Decision not saved on the server"), body: t("L'API a refusé la note.", "The API rejected the note.") }));
     log({ action: `décision : ${DECISION[d][0].toLowerCase()}`, target: sel, status: d === "escalade" ? "escaladé" : "ok" });
     toast({ tone: d === "fraude" ? "error" : d === "legitime" ? "success" : "warning", title: `${sel} : ${dec(d).toLowerCase()}`, body: t("Décision enregistrée dans le journal d'audit.", "Decision recorded in the audit log.") });
@@ -213,6 +221,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
                   <span className="muted t-sm" style={{ marginLeft: "auto" }}><Gavel size={14} style={{ verticalAlign: -2 }} /> {readOnly ? t("Votre rôle consulte sans décider (séparation des tâches).", "Your role reviews without deciding (segregation of duties).") : t("Passe à l'alerte suivante après la décision", "Moves to the next alert after the decision")}</span>
                 </div>
               </Card>
+              <div style={{ marginTop: 24 }}><AlertNotes alertId={sel} /></div>
             </motion.div>
           </AnimatePresence>
         )}

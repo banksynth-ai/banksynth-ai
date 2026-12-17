@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy, History, KeyRound, Lock, LockOpen, Search, ShieldCheck, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { Check, Copy, History, KeyRound, Lock, LockOpen, Pencil, Search, ShieldCheck, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { ACTIONS, PAGES, ROLES, useAuth } from "../auth";
 import type { Action, Page as PageKey, Role, User } from "../auth";
 import { Avatar, Badge, ButtonGroup, Card, CountUp, Empty, FeaturedIcon, Page, PageHead } from "../components/ui";
@@ -59,9 +59,53 @@ function AddUserModal({ onClose, onDone }: { onClose: () => void; onDone: (name:
   );
 }
 
+function EditUserModal({ u, onClose }: { u: User; onClose: () => void }) {
+  const { t, lang, log, toast } = useApp();
+  const { updateUser, users, user: me } = useAuth();
+  const [f, setF] = useState({ name: u.name, email: u.email, team: u.team, role: u.role, phone: u.phone ?? "" });
+  const dup = users.some((x) => x.id !== u.id && x.email === f.email.trim().toLowerCase());
+  const ok = f.name.trim().length > 1 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email) && !dup;
+  return (
+    <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.form className="palette modal" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+        onSubmit={(e) => { e.preventDefault(); if (!ok) return; updateUser(u.id, { ...f, name: f.name.trim(), team: f.team.trim(), phone: f.phone.trim() }); log({ action: t("utilisateur modifié", "user updated"), target: f.email, status: "ok" }); toast({ tone: "success", title: t("Utilisateur mis à jour", "User updated"), body: f.name }); onClose(); }}>
+        <div className="row" style={{ justifyContent: "space-between" }}><h2>{t("Modifier l'utilisateur", "Edit user")}</h2><button type="button" className="btn ghost icon sm" onClick={onClose} aria-label={t("Fermer", "Close")}><X size={18} /></button></div>
+        <div className="form-grid" style={{ marginTop: 16 }}>
+          <label><span className="auth-label">{t("Nom complet", "Full name")}</span><span className="input"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></span></label>
+          <label><span className="auth-label">Email</span><span className={`input ${dup ? "invalid" : ""}`}><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></span>{dup && <small className="field-error">{t("Adresse déjà utilisée", "Address already used")}</small>}</label>
+          <label><span className="auth-label">{t("Rôle", "Role")}</span>
+            <select className="select" value={f.role} disabled={u.id === me?.id} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{(Object.keys(ROLES) as Role[]).map((r) => <option key={r} value={r}>{ROLES[r][lang]}</option>)}</select></label>
+          <label><span className="auth-label">{t("Téléphone", "Phone")}</span><span className="input"><input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></span></label>
+          <label style={{ gridColumn: "1 / -1" }}><span className="auth-label">{t("Équipe", "Team")}</span><span className="input"><input value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} /></span></label>
+        </div>
+        <button className="btn primary" style={{ width: "100%", marginTop: 20 }} disabled={!ok}>{t("Enregistrer", "Save")}</button>
+      </motion.form>
+    </motion.div>
+  );
+}
+
+export function ConfirmModal({ title, text, confirm, onConfirm, onClose }: { title: string; text: string; confirm: string; onConfirm: () => void; onClose: () => void }) {
+  const { t } = useApp();
+  return (
+    <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div className="palette modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+        <FeaturedIcon icon={Trash2} tone="error" size="lg" />
+        <h2 style={{ margin: "16px 0 4px" }}>{title}</h2>
+        <p className="muted t-sm">{text}</p>
+        <div className="row" style={{ marginTop: 20, justifyContent: "flex-end" }}>
+          <button className="btn" onClick={onClose}>{t("Annuler", "Cancel")}</button>
+          <button className="btn danger" onClick={() => { onConfirm(); onClose(); }}>{confirm}</button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 export default function Admin() {
   const { t, lang, log, toast } = useApp();
-  const { users, requests, history, user: me, resetPassword, setStatus, setRole } = useAuth();
+  const { users, requests, history, user: me, resetPassword, setStatus, setRole, deleteUser } = useAuth();
+  const [editing, setEditing] = useState<User | null>(null);
+  const [deleting, setDeleting] = useState<User | null>(null);
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as "users" | "demandes" | "connexions" | "droits") || "users";
   const [q, setQ] = useState("");
@@ -114,7 +158,7 @@ export default function Admin() {
             <thead><tr><th>{t("Utilisateur", "User")}</th><th>{t("Rôle", "Role")}</th><th>{t("Statut", "Status")}</th><th>{t("Dernière connexion", "Last sign-in")}</th><th style={{ textAlign: "right" }}>Actions</th></tr></thead>
             <tbody>{rows.map((u) => (
               <tr key={u.id}>
-                <td><div className="cell-id"><Avatar name={u.name} size="sm" tone="brand" /><div><b>{u.name}</b>{u.id === me?.id && <Badge tone="brand">{t("vous", "you")}</Badge>}<div className="t-xs muted">{u.email} · {u.team}</div></div></div></td>
+                <td><div className="cell-id"><Avatar name={u.name} size="sm" tone="brand" src={u.photo} /><div><b>{u.name}</b>{u.id === me?.id && <Badge tone="brand">{t("vous", "you")}</Badge>}<div className="t-xs muted">{u.email} · {u.team}</div></div></div></td>
                 <td>
                   <select className="select sm" value={u.role} disabled={u.id === me?.id} aria-label={t("Rôle", "Role")}
                     onChange={(e) => { setRole(u.id, e.target.value as Role); log({ action: t(`rôle changé en ${ROLES[e.target.value as Role].fr}`, `role changed to ${ROLES[e.target.value as Role].en}`), target: u.email, status: "ok" }); }}>
@@ -124,11 +168,13 @@ export default function Admin() {
                 <td><Badge tone={STATUS[u.status].tone} dot>{STATUS[u.status][lang]}</Badge>{u.mustChange && <span className="t-xs muted" style={{ display: "block" }}>{t("mdp temporaire", "temp. password")}</span>}</td>
                 <td className="num">{fmt(u.lastLogin)}</td>
                 <td><div className="row" style={{ justifyContent: "flex-end", gap: 4 }}>
+                  <button className="btn ghost sm" onClick={() => setEditing(u)} title={t("Modifier", "Edit")}><Pencil size={16} /></button>
                   <button className="btn ghost sm" onClick={() => doReset(u)} title={t("Réinitialiser le mot de passe", "Reset password")}><KeyRound size={16} /></button>
                   {u.status === "locked" && <button className="btn ghost sm" onClick={() => doStatus(u, "active")} title={t("Débloquer", "Unlock")}><LockOpen size={16} /></button>}
                   {u.id !== me?.id && (u.status === "disabled"
                     ? <button className="btn ghost sm" onClick={() => doStatus(u, "active")} title={t("Réactiver", "Re-enable")}><ShieldCheck size={16} /></button>
                     : <button className="btn ghost sm" onClick={() => doStatus(u, "disabled")} title={t("Désactiver", "Disable")}><UserMinus size={16} /></button>)}
+                  {u.id !== me?.id && <button className="btn ghost sm" onClick={() => setDeleting(u)} title={t("Supprimer", "Delete")}><Trash2 size={16} color="var(--error-500)" /></button>}
                 </div></td>
               </tr>
             ))}</tbody>
@@ -164,6 +210,9 @@ export default function Admin() {
         {tab === "droits" && <PermissionMatrix />}
       </Card>
 
+      <AnimatePresence>{editing && <EditUserModal u={editing} onClose={() => setEditing(null)} />}</AnimatePresence>
+      <AnimatePresence>{deleting && <ConfirmModal title={t(`Supprimer ${deleting.name} ?`, `Delete ${deleting.name}?`)} text={t("Le compte et ses accès sont supprimés définitivement. Ses actions passées restent dans le journal d'audit. Pour suspendre seulement l'accès, préférez « Désactiver ».", "The account and its access are removed for good. Past actions stay in the audit log. To only suspend access, use “Disable”.")} confirm={t("Supprimer le compte", "Delete the account")}
+        onConfirm={() => { deleteUser(deleting.id); log({ action: t("compte supprimé", "account deleted"), target: deleting.email, status: "ok" }); toast({ tone: "success", title: t("Compte supprimé", "Account deleted"), body: deleting.name }); }} onClose={() => setDeleting(null)} />}</AnimatePresence>
       <AnimatePresence>{temp && <TempPasswordModal who={temp.who} pw={temp.pw} onClose={() => setTemp(null)} />}</AnimatePresence>
       <AnimatePresence>{adding && <AddUserModal onClose={() => setAdding(false)} onDone={(name, pw) => { setAdding(false); setTemp({ who: name, pw }); log({ action: t("compte créé", "account created"), target: name, status: "ok" }); }} />}</AnimatePresence>
     </Page>
@@ -174,7 +223,7 @@ function PermissionMatrix() {
   const { t, lang } = useApp();
   const roles = Object.keys(ROLES) as Role[];
   const pageNames: Record<PageKey, [string, string]> = {
-    dashboard: ["Tableau de bord", "Dashboard"], alertes: ["Alertes", "Alerts"], assistant: ["Assistant", "Assistant"], lab: ["Lab synthétique", "Synthetic lab"],
+    dashboard: ["Tableau de bord", "Dashboard"], alertes: ["Alertes", "Alerts"], escalades: ["Escalades", "Escalations"], reclamations: ["Réclamations", "Complaints"], annonces: ["Annonces", "Announcements"], assistant: ["Assistant", "Assistant"], lab: ["Lab synthétique", "Synthetic lab"],
     benchmark: ["Benchmark", "Benchmark"], ops: ["Exploitation et ROI", "Operations & ROI"], audit: ["Journal d'audit", "Audit log"],
     parametres: ["Paramètres", "Settings"], admin: ["Administration", "Administration"], profil: ["Mon profil", "My profile"],
   };

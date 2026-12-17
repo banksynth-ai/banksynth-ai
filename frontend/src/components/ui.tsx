@@ -7,7 +7,7 @@ import type { LucideIcon } from "lucide-react";
 import { useApp } from "../state";
 
 export const C = {
-  brand: "#7F56D9", brandLight: "#B692F6", risk: "#E04F16", mitigate: "#0E9384", success: "#12B76A",
+  brand: "#1D4ED8", brandLight: "#6090FA", risk: "#E04F16", mitigate: "#0E9384", success: "#12B76A",
   warning: "#F79009", grid: "#98A2B333", axis: "#98A2B3",
 };
 
@@ -58,8 +58,9 @@ export function FeaturedIcon({ icon: I, tone = "brand", size = "md" }: { icon: L
   return <span className={`ficon ${tone} ${size}`}><I size={size === "lg" ? 24 : 20} strokeWidth={2} /></span>;
 }
 
-export function Avatar({ name, size, tone }: { name: string; size?: "sm"; tone?: "brand" }) {
+export function Avatar({ name, size, tone, src }: { name: string; size?: "sm"; tone?: "brand"; src?: string }) {
   const initials = name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  if (src) return <span className={`avatar ${size ?? ""} has-photo`}><img src={src} alt={name} /></span>;
   return <span className={`avatar ${size ?? ""} ${tone ?? ""}`}>{initials}</span>;
 }
 

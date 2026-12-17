@@ -7,11 +7,14 @@ import Landing from "./pages/Landing";
 import { ChangePassword, ForgotPassword, Login } from "./pages/Auth";
 import Admin from "./pages/Admin";
 import Profile from "./pages/Profile";
+import Complaints from "./pages/Complaints";
+import Escalations from "./pages/Escalations";
+import Announcements from "./pages/Announcements";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Activity, BarChart3, Bell, ChevronRight, Download, FlaskConical, Home, Keyboard, Languages,
   LayoutDashboard, LockKeyhole, LogOut, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, Power, ScanSearch, ScrollText, Search, Settings,
-  ShieldCheck, Sun, TriangleAlert, UserCog, UserRound, Wrench,
+  Megaphone, MessageSquareWarning, ShieldAlert, ShieldCheck, Sun, TriangleAlert, UserCog, UserRound, Wrench,
 } from "lucide-react";
 import { alerts } from "./demo/data";
 import { Avatar, Badge, downloadCsv, FeaturedIcon, Toaster } from "./components/ui";
@@ -111,12 +114,15 @@ function Console() {
   const ALL_NAV: { to: string; page: PageKey; label: string; group: string; icon: typeof Home; count?: boolean }[] = [
     { page: "dashboard", to: "/dashboard", label: t("Tableau de bord", "Dashboard"), group: t("Général", "General"), icon: LayoutDashboard },
     { page: "alertes", to: "/alertes", label: t("Alertes", "Alerts"), group: t("Analyse", "Analysis"), icon: ScanSearch, count: true },
+    { page: "escalades", to: "/escalades", label: t("Escalades", "Escalations"), group: t("Analyse", "Analysis"), icon: ShieldAlert },
+    { page: "reclamations", to: "/reclamations", label: t("Réclamations", "Complaints"), group: t("Analyse", "Analysis"), icon: MessageSquareWarning },
     { page: "assistant", to: "/assistant", label: t("Assistant", "Assistant"), group: t("Analyse", "Analysis"), icon: MessagesSquare },
     { page: "lab", to: "/lab", label: t("Lab synthétique", "Synthetic lab"), group: t("Modèles", "Models"), icon: FlaskConical },
     { page: "benchmark", to: "/benchmark", label: "Benchmark", group: t("Modèles", "Models"), icon: BarChart3 },
     { page: "ops", to: "/ops", label: t("Exploitation et ROI", "Operations & ROI"), group: t("Pilotage", "Operations"), icon: Activity },
     { page: "audit", to: "/audit", label: t("Journal d'audit", "Audit log"), group: t("Pilotage", "Operations"), icon: ScrollText },
     { page: "parametres", to: "/parametres", label: t("Paramètres", "Settings"), group: t("Pilotage", "Operations"), icon: Settings },
+    { page: "annonces", to: "/annonces", label: t("Annonces", "Announcements"), group: t("Pilotage", "Operations"), icon: Megaphone },
     { page: "admin", to: "/admin", label: t("Administration", "Administration"), group: t("Pilotage", "Operations"), icon: UserCog },
     { page: "profil", to: "/profil", label: t("Mon profil", "My profile"), group: t("Compte", "Account"), icon: UserRound },
   ];
@@ -186,7 +192,7 @@ function Console() {
             {user && (
               <div className="user-chip">
                 <button className="user-chip-main" onClick={() => go("/profil")} aria-label={t("Mon profil", "My profile")}>
-                  <Avatar name={user.name} size="sm" tone="brand" />
+                  <Avatar name={user.name} size="sm" tone="brand" src={user.photo} />
                   <span className="who"><b>{user.name}</b><small>{ROLES[user.role][lang]}</small></span>
                 </button>
                 <button className="btn ghost icon sm" aria-label={t("Se déconnecter", "Sign out")} title={t("Se déconnecter", "Sign out")}
@@ -251,7 +257,7 @@ function Console() {
 
           {user && (
             <Menu open={menu === "user"} setOpen={(v) => setMenu(v ? "user" : "")} width={260}
-              button={<button className="btn ghost icon" style={{ width: "auto", padding: 2 }} aria-label={t("Compte", "Account")} onClick={() => setMenu(menu === "user" ? "" : "user")}><Avatar name={user.name} size="sm" tone="brand" /></button>}>
+              button={<button className="btn ghost icon" style={{ width: "auto", padding: 2 }} aria-label={t("Compte", "Account")} onClick={() => setMenu(menu === "user" ? "" : "user")}><Avatar name={user.name} size="sm" tone="brand" src={user.photo} /></button>}>
               <div className="popover-head" style={{ display: "grid", gap: 4 }}>
                 <b>{user.name}</b><span className="t-xs muted">{user.email}</span>
                 <span><Badge tone={ROLES[user.role].tone} dot>{ROLES[user.role][lang]}</Badge></span>
@@ -284,6 +290,9 @@ function Console() {
               <Route path="/audit" element={guard("audit", <Audit />)} />
               <Route path="/parametres" element={guard("parametres", <SettingsPage theme={theme} setTheme={setTheme} />)} />
               <Route path="/admin" element={guard("admin", <Admin />)} />
+              <Route path="/escalades" element={guard("escalades", <Escalations />)} />
+              <Route path="/reclamations" element={guard("reclamations", <Complaints />)} />
+              <Route path="/annonces" element={guard("annonces", <Announcements />)} />
               <Route path="/profil" element={<Profile theme={theme} setTheme={setTheme} />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>

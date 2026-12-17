@@ -13,6 +13,13 @@ import { ROLES } from "../auth";
 import type { Role } from "../auth";
 import { useApp } from "../state";
 import "../landing.css";
+import shotDash from "../assets/shots/dashboard.webp";
+import shotDashDark from "../assets/shots/dashboard-sombre.webp";
+import shotAlert from "../assets/shots/alertes.webp";
+import shotEsc from "../assets/shots/escalades.webp";
+import shotRcl from "../assets/shots/reclamations.webp";
+import shotAdmin from "../assets/shots/admin.webp";
+import shotMobile from "../assets/shots/mobile.webp";
 
 const REPO = "https://github.com/banksynth-ai/banksynth-ai";
 
@@ -21,6 +28,52 @@ function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; 
     <motion.div className={className} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.55, delay, ease: [0.2, 0.7, 0.2, 1] }}>
       {children}
     </motion.div>
+  );
+}
+
+function BrowserFrame({ src, alt, url = "console.banksynth.demo" }: { src: string; alt: string; url?: string }) {
+  return (
+    <div className="bf">
+      <div className="bf-bar"><span /><span /><span /><div className="bf-url"><Lock size={11} />{url}</div></div>
+      <img src={src} alt={alt} loading="lazy" />
+    </div>
+  );
+}
+
+function Showcase() {
+  const { t, lang } = useApp();
+  const tabs: { k: Role; img: string; title: string; text: string; points: string[] }[] = [
+    { k: "analyst", img: shotAlert, title: t("L'analyste traite et décide", "The analyst works and decides"), text: t("File d'alertes triée par score, explication vérifiée, parcours dans la cascade, notes du dossier et décision en un clic.", "Alert queue sorted by score, verified explanation, route through the cascade, case notes and a one-click decision."), points: [t("Explication en quelques secondes", "Explanation in seconds"), t("Notes et escalade", "Notes and escalation"), t("Raccourcis clavier", "Keyboard shortcuts")] },
+    { k: "supervisor", img: shotEsc, title: t("Le superviseur valide", "The supervisor signs off"), text: t("Les escalades arrivent dans une file dédiée. Lui seul confirme un blocage ou le lève, avec un motif obligatoire.", "Escalations land in a dedicated queue. Only they confirm or release a block, with a mandatory reason."), points: [t("Blocage avec motif", "Block with a reason"), t("Réclamations clients", "Customer complaints"), t("Statistiques de l'équipe", "Team statistics")] },
+    { k: "auditor", img: shotRcl, title: t("L'auditeur contrôle", "The auditor reviews"), text: t("Tout est visible, rien n'est modifiable : réclamations, journal complet, trace de chaque réponse de l'IA.", "Everything is visible, nothing is editable: complaints, full log, trace of every AI answer."), points: [t("Lecture seule", "Read-only"), t("Export du journal", "Log export"), t("Refus de l'IA tracés", "AI refusals logged")] },
+    { k: "admin", img: shotAdmin, title: t("L'administrateur gère les accès", "The administrator manages access"), text: t("Comptes, rôles, mots de passe temporaires, déblocages, historique des connexions et matrice des droits.", "Accounts, roles, temporary passwords, unlocks, sign-in history and permission matrix."), points: [t("CRUD des utilisateurs", "User CRUD"), t("Demandes de mot de passe", "Password requests"), t("Annonces à l'équipe", "Team announcements")] },
+  ];
+  const [i, setI] = useState(0);
+  const cur = tabs[i];
+  return (
+    <section className="lp-sec alt" id="produit-visuel">
+      <div className="lp-wrap">
+        <Reveal className="lp-sec-head center">
+          <span className="lp-kicker">{t("La console en images", "The console in pictures")}</span>
+          <h2>{t("Un écran par métier.", "One screen per job.")}</h2>
+          <p className="lp-p">{t("Les captures ci-dessous viennent de l'application elle-même, en données de démonstration.", "The screenshots below come from the app itself, with demo data.")}</p>
+        </Reveal>
+        <div className="sc-tabs" role="tablist">
+          {tabs.map((x, j) => <button key={x.k} role="tab" aria-selected={i === j} onClick={() => setI(j)} className={ROLES[x.k].tone}><i />{ROLES[x.k][lang]}</button>)}
+        </div>
+        <div className="sc-body">
+          <motion.div key={cur.k} className="sc-text" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+            <h3>{cur.title}</h3>
+            <p className="lp-p">{cur.text}</p>
+            <ul className="lp-checks">{cur.points.map((pt) => <li key={pt}><Check size={16} />{pt}</li>)}</ul>
+            <Link to="/connexion" className="lp-btn primary sm" style={{ marginTop: 24 }}>{t(`Essayer en tant que ${ROLES[cur.k].fr.toLowerCase()}`, `Try as ${ROLES[cur.k].en.toLowerCase()}`)}<ArrowRight size={16} /></Link>
+          </motion.div>
+          <motion.div key={cur.img} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45 }}>
+            <BrowserFrame src={cur.img} alt={cur.title} />
+          </motion.div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -86,8 +139,17 @@ export default function Landing() {
               <li><Check size={16} />{t("Données synthétiques", "Synthetic data")}</li>
             </ul>
           </motion.div>
-          <motion.div className="lp-hero-demo" initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, delay: 0.15 }}>
-            <CascadeDemo />
+          <motion.div className="lp-hero-visual" initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, delay: 0.15 }}>
+            <BrowserFrame src={theme === "dark" ? shotDashDark : shotDash} alt={t("Tableau de bord de la console", "Console dashboard")} />
+            <div className="lp-phone" aria-hidden="true"><img src={shotMobile} alt="" /></div>
+            <motion.div className="lp-float f1" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }}>
+              <span className="lp-float-icon risk"><Radar size={16} /></span>
+              <div><b>{t("Alerte T01 · score 0,99", "Alert T01 · score 0.99")}</b><small>{t("Ouverture de compte suspecte", "Suspicious account opening")}</small></div>
+            </motion.div>
+            <motion.div className="lp-float f2" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }}>
+              <span className="lp-float-icon ok"><Check size={16} /></span>
+              <div><b>{t("Réponse vérifiée", "Verified answer")}</b><small>{t("3 facteurs SHAP · 0 inventé", "3 SHAP factors · 0 invented")}</small></div>
+            </motion.div>
           </motion.div>
         </div>
       </section>
@@ -135,6 +197,8 @@ export default function Landing() {
         </div>
       </section>
 
+      <Showcase />
+
       {/* ------------------------------------------------ how it works */}
       <section className="lp-sec alt" id="fonctionnement">
         <div className="lp-wrap">
@@ -156,6 +220,14 @@ export default function Landing() {
               </Reveal>
             ))}
           </div>
+          <Reveal className="lp-demo-wrap">
+            <div className="lp-demo-copy">
+              <span className="lp-kicker light">{t("À essayer", "Try it")}</span>
+              <h3>{t("Rejouez la cascade sur trois cas.", "Replay the cascade on three cases.")}</h3>
+              <p>{t("Une alerte ordinaire, une réponse qui invente un facteur, une question sur l'âge : regardez chaque étape décider.", "An ordinary alert, an answer that makes up a factor, a question about age: watch each step decide.")}</p>
+            </div>
+            <CascadeDemo />
+          </Reveal>
         </div>
       </section>
 
@@ -240,7 +312,7 @@ export default function Landing() {
                     {bench.map((b) => <Cell key={b.k} fill={b.hi ? "url(#lpGrad)" : "var(--lp-bar)"} />)}
                     <LabelList dataKey="v" position="right" formatter={(v: number) => `${v.toLocaleString(lang === "fr" ? "fr-FR" : "en-US")} %`} style={{ fill: "var(--lp-ink)", fontWeight: 600, fontSize: 13 }} />
                   </Bar>
-                  <defs><linearGradient id="lpGrad" x1="0" x2="1"><stop offset="0%" stopColor="#7F56D9" /><stop offset="100%" stopColor="#B692F6" /></linearGradient></defs>
+                  <defs><linearGradient id="lpGrad" x1="0" x2="1"><stop offset="0%" stopColor="#1D4ED8" /><stop offset="100%" stopColor="#6090FA" /></linearGradient></defs>
                 </BarChart>
               </ResponsiveContainer>
             </div>
