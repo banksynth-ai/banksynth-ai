@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CheckCircle2, FileSearch, Gavel, HelpCircle, Inbox, MessagesSquare, Search, ShieldAlert, Sparkles, XCircle } from "lucide-react";
 import type { Outage } from "../App";
-import { explain, getAlerts } from "../api";
+import { DEMO, explain, getAlerts, recordDecision } from "../api";
 import { Badge, ButtonGroup, C, Card, Empty, FeaturedIcon, Page, PageHead, Trace } from "../components/ui";
 import type { StepState, Tone } from "../components/ui";
 import { CATEGORY, REASONS } from "../i18n";
@@ -45,7 +45,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
   const [q, setQ] = useState("");
   const [exp, setExp] = useState<Explanation | null>(null);
   const [loading, setLoading] = useState(false);
-  const { decisions, decide, log, toast, notify, t, lang } = useApp();
+  const { decisions, decide, log, toast, notify, t, lang, me } = useApp();
   const en = lang === "en";
   const cat = (c: string) => CATEGORY[c][en ? 1 : 0];
   const dec = (d: Decision) => DECISION[d][en ? 1 : 0];
@@ -53,7 +53,14 @@ export default function Explainability({ outage }: { outage: Outage }) {
   const sel = params.get("id") ?? "T01";
   const setSel = (id: string) => setParams({ id }, { replace: true });
 
-  useEffect(() => { getAlerts().then(setAlerts); }, []);
+  useEffect(() => {
+    getAlerts()
+      .then((rows) => {
+        setAlerts(rows);
+        if (!DEMO && rows.length && !rows.some((x) => x.case_id === params.get("id"))) setParams({ id: rows[0].case_id }, { replace: true });
+      })
+      .catch(() => toast({ tone: "error", title: t("API injoignable", "API unreachable"), body: t("Les alertes n'ont pas pu être chargées.", "Alerts could not be loaded.") }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setExp(null); }, [sel, outage.llm]);
 
   const shown = useMemo(() => alerts.filter((a) => {
@@ -78,6 +85,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
 
   const onDecide = (d: Decision) => {
     decide(sel, d);
+    recordDecision(sel, d, me.name).catch(() => toast({ tone: "error", title: t("Décision non enregistrée côté serveur", "Decision not saved on the server"), body: t("L'API a refusé la note.", "The API rejected the note.") }));
     log({ action: `décision : ${DECISION[d][0].toLowerCase()}`, target: sel, status: d === "escalade" ? "escaladé" : "ok" });
     toast({ tone: d === "fraude" ? "error" : d === "legitime" ? "success" : "warning", title: `${sel} : ${dec(d).toLowerCase()}`, body: t("Décision enregistrée dans le journal d'audit.", "Decision recorded in the audit log.") });
     notify({ title: `${sel} : ${DECISION[d][0].toLowerCase()}`, body: "Décision enregistrée dans le journal d'audit.", en: { title: `${sel}: ${DECISION[d][1].toLowerCase()}`, body: "Decision recorded in the audit log." }, to: "/audit", tone: d === "fraude" ? "error" : d === "legitime" ? "success" : "warning" });

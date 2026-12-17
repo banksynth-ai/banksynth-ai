@@ -227,6 +227,8 @@ docker compose --profile interface up --build
 # Console:                  http://localhost:8501
 ```
 
+The console runs on its built-in demo data by default. To plug it into the API (real alerts from `/alerts`, explanations from `/explain`, analyst decisions saved with `POST /alerts/{id}/notes`), build it with `VITE_DEMO=false docker compose --profile interface up --build`, or in development `VITE_DEMO=false npm run dev` with the API on port 8000.
+
 The API uses the real cascade if Ollama runs on the host (`BANKSYNTH_CASCADE=m4`), otherwise set `BANKSYNTH_CASCADE=stub` in `.env` (see `.env.example`). Details: [README_M3.md](README_M3.md).
 
 On Windows: `lancer_benchmark_llm.bat` runs steps 1 to 3 and the agent evaluation and writes a log; `lancer_interface.bat` opens the console; `ouvrir_code_react.bat` opens the code in VS Code.
@@ -274,7 +276,7 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 |---|---|
 | Temporal split, metrics, baselines (code and tests) | ✅ done |
 | LLM cascade, verifier, benchmark harness | ✅ done (40 unit tests with the agent) |
-| Analyst console, 8 pages, light and dark themes | ✅ done (example data; Docker image ready, API wiring next) |
+| Analyst console, 8 pages, light and dark themes | ✅ done · connected to the API with `VITE_DEMO=false` (alerts, explanations, decisions) |
 | J2 benchmark on local models | ✅ 4 of 5 strategies measured · ⏳ `cascade_no_rules` re-run |
 | Conversational agent with restricted tools | ✅ code and tests · ⏳ evaluation with Mistral 7B |
 | Detector (LightGBM, SHAP, fairness), FastAPI, PostgreSQL, monitoring, degraded mode | ✅ done (M3) · see [README_M3.md](README_M3.md) |

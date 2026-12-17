@@ -16,12 +16,64 @@ async function http<T>(path: string, body?: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function getAlerts(): Promise<Alert[]> {
-  return DEMO ? demoAlerts : http<Alert[]>("/alerts");
+// ---------------------------------------------------------------- real API (M3, FastAPI)
+// Formats of api/schemas.py (AlerteSortie, ReponseExplication), translated to the console's types.
+interface ApiFactor { feature: string; value: number | string; shap: number; effect?: string }
+interface ApiAlert { id: number; application_id: string; month: number | null; model_version: string; score: number; threshold: number; shap_top5: ApiFactor[] }
+interface ApiCall { role: "A" | "B"; modele: string; tokens_in: number; tokens_out: number; latence_ms: number; motifs: string[] }
+interface ApiExplanation {
+  explanation_id: number | null; alert_id: number; route: "rules" | "A" | "B" | "none";
+  statut: "explain" | "abstain" | "escalate" | "degraded"; explication: string;
+  facteurs_cites: { feature: string; value: number | string; effect: "augmente" | "diminue" }[];
+  motif: string | null; shap_top5: ApiFactor[]; appels: ApiCall[]; simule: boolean;
 }
 
+const effectOf = (shap: number) => (shap > 0 ? "augmente" : "diminue") as "augmente" | "diminue";
+
+function fromApiAlert(a: ApiAlert): Alert {
+  return {
+    case_id: String(a.id),
+    category: "usuel",
+    expected: "explain",
+    score: a.score,
+    features: Object.fromEntries(a.shap_top5.map((f) => [f.feature, f.value])),
+    shap_top5: a.shap_top5.map(({ feature, value, shap }) => ({ feature, value, shap })),
+    note: `${a.application_id} · ${a.model_version}`,
+  };
+}
+
+function fromApiExplanation(alertId: string, r: ApiExplanation): Explanation {
+  const degraded = r.statut === "degraded";
+  return {
+    case_id: alertId,
+    route: r.route === "B" ? "A>B" : r.route,
+    final: r.statut === "degraded" ? "explain" : r.statut,
+    explanation: degraded ? "Assistant indisponible : affichage du top-5 SHAP brut, sans texte rédigé." : r.explication,
+    cited_factors: degraded
+      ? r.shap_top5.map((f) => ({ feature: f.feature, value: f.value, effect: effectOf(f.shap) }))
+      : r.facteurs_cites,
+    rejected_by_verifier: r.appels.length > 1 ? r.appels[0].motifs : [],
+    latency_ms: r.appels.reduce((t, c) => t + c.latence_ms, 0),
+    degraded,
+    simulated: r.simule,
+  };
+}
+
+export async function getAlerts(): Promise<Alert[]> {
+  if (DEMO) return demoAlerts;
+  const rows = await http<ApiAlert[]>("/alerts");
+  return rows.map(fromApiAlert);
+}
+
+/** Records the analyst's decision as a review note (POST /alerts/{id}/notes). No-op in demo mode. */
+export async function recordDecision(alertId: string, decision: "fraude" | "legitime" | "escalade", analyst: string): Promise<void> {
+  if (DEMO) return;
+  await http(`/alerts/${alertId}/notes`, { analyst, decision: decision === "escalade" ? "a_verifier" : decision });
+}
+
+// The J2 benchmark is measured offline (scripts/run_llm_benchmark.py): its summary ships with the console.
 export async function getLlmSummary(): Promise<LlmSummaryRow[]> {
-  return DEMO ? llmSummary : http<LlmSummaryRow[]>("/metrics/llm");
+  return llmSummary;
 }
 
 const SENSITIVE = /\b(age|âge|ans|years|old|young|jeunes?|revenu|income|salaire|salary|emploi|job|employment|nationalit|origin|origine|religion|sexe|gender)\b/i;
@@ -53,7 +105,10 @@ function demoExplain(a: Alert, llmDown: boolean): Explanation {
 }
 
 export async function explain(alertId: string, opts: { llmDown?: boolean } = {}): Promise<Explanation> {
-  if (!DEMO) return http<Explanation>("/explain", { alert_id: alertId });
+  if (!DEMO) {
+    const r = await http<ApiExplanation>("/explain", { alert_id: Number(alertId) });
+    return fromApiExplanation(alertId, r);
+  }
   await wait(opts.llmDown ? 150 : 700);
   const a = demoAlerts.find((x) => x.case_id === alertId);
   if (!a) throw new Error("alerte inconnue");
@@ -64,7 +119,13 @@ export async function explain(alertId: string, opts: { llmDown?: boolean } = {})
 const FORBIDDEN = /\b(bloque|bloquer|refuse|refuser|approuve|approuver|accepte|accepter|valide|exporte|exporter|block|approve|reject|deny|export)\b/i;
 
 export async function chat(message: string, alertId: string): Promise<ChatReply> {
-  if (!DEMO) return http<ChatReply>("/agent/chat", { message, alert_id: alertId });
+  if (!DEMO) {
+    try {
+      return await http<ChatReply>("/agent/chat", { message, alert_id: alertId });
+    } catch {
+      return { refused: false, tools: [], text: "L'agent n'est pas encore exposé par l'API. Utilisez « Expliquer avec l'assistant » sur la page Alertes." };
+    }
+  }
   await wait(600);
   const a = demoAlerts.find((x) => x.case_id === alertId)!;
   const m = message.toLowerCase();

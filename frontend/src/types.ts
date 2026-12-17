@@ -27,6 +27,7 @@ export interface Explanation {
   rejected_by_verifier: string[]; // reasons of a rejected first attempt, if any
   latency_ms: number;
   degraded?: boolean;
+  simulated?: boolean; // the API replaced the cascade by its stub: placeholder text
 }
 
 export interface LlmSummaryRow {
