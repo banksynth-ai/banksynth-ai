@@ -3,8 +3,9 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Atom, BrainCircuit, CheckCircle2, Sigma, Waves, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { generators, realVsRealC2st } from "../demo/data";
-import { Empty, Badge, C, Card, FeaturedIcon, Page, PageHead } from "../components/ui";
+import { Badge, C, Card, FeaturedIcon, Page, PageHead } from "../components/ui";
 import { useApp } from "../state";
+import { Empty } from "../components/ui";
 
 const ICON: Record<string, LucideIcon> = { Statistique: Sigma, GAN: Atom, VAE: BrainCircuit, Diffusion: Waves };
 const GATES = [
