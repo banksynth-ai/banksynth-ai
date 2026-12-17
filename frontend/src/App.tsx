@@ -14,12 +14,12 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   Activity, BarChart3, Bell, ChevronRight, Download, FlaskConical, Home, Keyboard, Languages,
   LayoutDashboard, LockKeyhole, LogOut, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, Power, ScanSearch, ScrollText, Search, Settings,
-  Megaphone, MessageSquareWarning, ShieldAlert, ShieldCheck, Sun, TriangleAlert, UserCog, UserRound, Wrench,
+  Megaphone, MessageSquareWarning, TrendingUp, ShieldAlert, ShieldCheck, Sun, TriangleAlert, UserCog, UserRound, Wrench,
 } from "lucide-react";
 import { alerts } from "./demo/data";
 import { Avatar, Badge, downloadCsv, FeaturedIcon, Toaster } from "./components/ui";
 import CommandPalette from "./components/CommandPalette";
-import Dashboard from "./pages/Dashboard";
+import RoleHome from "./pages/Homes";
 import SyntheticLab from "./pages/SyntheticLab";
 import Benchmark from "./pages/Benchmark";
 import Explainability from "./pages/Explainability";
@@ -119,7 +119,8 @@ function Console() {
     { page: "assistant", to: "/assistant", label: t("Assistant", "Assistant"), group: t("Analyse", "Analysis"), icon: MessagesSquare },
     { page: "lab", to: "/lab", label: t("Lab synthétique", "Synthetic lab"), group: t("Modèles", "Models"), icon: FlaskConical },
     { page: "benchmark", to: "/benchmark", label: "Benchmark", group: t("Modèles", "Models"), icon: BarChart3 },
-    { page: "ops", to: "/ops", label: t("Exploitation et ROI", "Operations & ROI"), group: t("Pilotage", "Operations"), icon: Activity },
+    { page: "systeme", to: "/systeme", label: t("Supervision système", "System monitoring"), group: t("Pilotage", "Operations"), icon: Activity },
+    { page: "ops", to: "/ops", label: t("Pilotage et ROI", "Performance & ROI"), group: t("Pilotage", "Operations"), icon: TrendingUp },
     { page: "audit", to: "/audit", label: t("Journal d'audit", "Audit log"), group: t("Pilotage", "Operations"), icon: ScrollText },
     { page: "parametres", to: "/parametres", label: t("Paramètres", "Settings"), group: t("Pilotage", "Operations"), icon: Settings },
     { page: "annonces", to: "/annonces", label: t("Annonces", "Announcements"), group: t("Pilotage", "Operations"), icon: Megaphone },
@@ -220,7 +221,7 @@ function Console() {
             <div className="popover-head"><h3>{t("Outils", "Tools")}</h3></div>
             <button className="menu-item" onClick={exportAlerts}><Download size={16} />{t("Exporter les alertes (CSV)", "Export alerts (CSV)")}</button>
             <button className="menu-item" onClick={() => { setPalette(true); setMenu(""); }}><Search size={16} />{t("Recherche rapide", "Quick search")}<span className="kbd" style={{ marginLeft: "auto" }}>Ctrl K</span></button>
-            {sees("ops") && <button className="menu-item" onClick={() => { go("/ops"); setMenu(""); }}><Power size={16} />{t("Simuler une panne", "Simulate an outage")}</button>}
+            {sees("systeme") && <button className="menu-item" onClick={() => { go("/systeme"); setMenu(""); }}><Power size={16} />{t("Simuler une panne", "Simulate an outage")}</button>}
             <button className="menu-item" onClick={() => { go("/audit"); setMenu(""); }}><ScrollText size={16} />{t("Ouvrir le journal d'audit", "Open the audit log")}</button>
             <button className="menu-item" onClick={() => { toggleTheme(); setMenu(""); }}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}{t("Changer de thème", "Switch theme")}</button>
             <button className="menu-item" onClick={() => { setHelp(true); setMenu(""); }}><Keyboard size={16} />{t("Raccourcis clavier", "Keyboard shortcuts")}<span className="kbd" style={{ marginLeft: "auto" }}>?</span></button>
@@ -281,7 +282,8 @@ function Console() {
         <main className="content">
           <AnimatePresence mode="wait">
             <Routes location={location} key={location.pathname}>
-              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/dashboard" element={<RoleHome outage={outage} />} />
+              <Route path="/systeme" element={guard("systeme", <OpsBusiness outage={outage} setOutage={setOutage} mode="system" />)} />
               <Route path="/alertes" element={guard("alertes", <Explainability outage={outage} />)} />
               <Route path="/assistant" element={guard("assistant", <Assistant outage={outage} />)} />
               <Route path="/lab" element={guard("lab", <SyntheticLab />)} />

@@ -174,7 +174,7 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 
 <p align="center"><img src="assets/screenshots/overview.png" alt="Dashboard" width="900"></p>
 
-**Public home page, sign-in and roles.** The app opens on a home page in a navy banking style, with real screenshots of the console (browser and phone mock-ups), the measured results, a screen per role and an interactive replay of the cascade. The console sits behind a sign-in page, as in a bank's internal tool:
+**Public home page, sign-in and roles.** The app opens on a dark, cinematic home page with real photography (Unsplash licence, credits in `frontend/src/assets/img/CREDITS.md`), the measured results, the four roles and an interactive replay of the cascade. Each role then lands on its own home: the analyst on their queue, the supervisor on team and ROI figures, the auditor on refusals, decisions and a compliance export, the administrator on accounts, access security and platform health (no alerts, no customer data). The console sits behind a sign-in page, as in a bank's internal tool:
 
 | Role | Sees | Can do | Cannot do |
 |---|---|---|---|

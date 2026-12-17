@@ -4,10 +4,11 @@ import type { FormEvent, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Languages, Lock, Mail, ShieldCheck, TriangleAlert, X } from "lucide-react";
-import { DEMO_ACCOUNTS, IDLE_MINUTES, passwordChecks, ROLES, useAuth } from "../auth";
+import { DEMO_ACCOUNTS, getPolicy, passwordChecks, ROLES, useAuth } from "../auth";
 import type { Role } from "../auth";
 import { useApp } from "../state";
 import "../landing.css";
+import imgAnalyst from "../assets/img/analyst.webp";
 
 function Shell({ children }: { children: ReactNode }) {
   const { t, lang, setLang } = useApp();
@@ -22,17 +23,16 @@ function Shell({ children }: { children: ReactNode }) {
         <p className="auth-legal t-xs">{t("Console interne · environnement de démonstration · données synthétiques, aucune donnée client réelle.", "Internal console · demo environment · synthetic data, no real customer data.")}</p>
       </div>
       <aside className="auth-art" aria-hidden="true">
+        <img className="auth-photo" src={imgAnalyst} alt="" />
         <div className="auth-art-inner">
           <div className="auth-quote">
             <span className="lp-eyebrow-dark">{t("Mesuré sur 90 réponses", "Measured on 90 answers")}</span>
             <p className="auth-big">0</p>
             <p className="auth-big-label">{t("réponse fausse montrée à un analyste par la cascade vérifiée", "wrong answers shown to an analyst by the verified cascade")}</p>
           </div>
-          <ol className="auth-steps">
-            {[[t("Règles", "Rules"), "precheck()"], [t("Modèle A", "Model A"), "Qwen2.5 1.5B"], [t("Vérificateur", "Verifier"), "Pydantic + SHAP"], [t("Modèle B", "Model B"), "Mistral 7B"], [t("Humain", "Human"), t("décide", "decides")]].map(([a, b], i) => (
-              <li key={a} style={{ animationDelay: `${i * 0.12}s` }}><span>{i + 1}</span><div><b>{a}</b><small>{b}</small></div></li>
-            ))}
-          </ol>
+          <div className="auth-badges">
+            <span>{t("Modèles 100 % locaux", "100% local models")}</span><span>{t("Accès par rôle", "Role-based access")}</span><span>{t("Journal d'audit", "Audit trail")}</span>
+          </div>
         </div>
       </aside>
     </div>
@@ -82,7 +82,7 @@ export function Login() {
       return;
     }
     if (r.reason === "locked") {
-      setErr(t("Compte verrouillé après 3 essais. Un administrateur doit le débloquer.", "Account locked after 3 attempts. An administrator must unlock it."));
+      setErr(t(`Compte verrouillé après ${getPolicy().maxFailed} essais. Un administrateur doit le débloquer.`, `Account locked after ${getPolicy().maxFailed} attempts. An administrator must unlock it.`));
       notify({ title: t("Compte verrouillé", "Account locked"), body: email, en: { title: "Account locked", body: email }, to: "/admin", tone: "error", roles: ["admin"] });
     } else if (r.reason === "disabled") setErr(t("Ce compte est désactivé. Contactez l'administrateur.", "This account is disabled. Contact the administrator."));
     else if (r.reason === "bad_password") setErr(t(`Email ou mot de passe incorrect. ${r.left} essai(s) avant verrouillage.`, `Wrong email or password. ${r.left} attempt(s) left before lock-out.`));
@@ -94,14 +94,14 @@ export function Login() {
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="auth-title">{t("Connexion à la console", "Sign in to the console")}</h1>
         <p className="muted">{t("Accès réservé à l'équipe anti-fraude, au contrôle interne et à la DSI.", "For the fraud team, internal control and IT only.")}</p>
-        {expired && <div className="auth-alert warning"><TriangleAlert size={18} />{t(`Session expirée après ${IDLE_MINUTES} minutes d'inactivité. Reconnectez-vous.`, `Session expired after ${IDLE_MINUTES} minutes of inactivity. Please sign in again.`)}</div>}
+        {expired && <div className="auth-alert warning"><TriangleAlert size={18} />{t(`Session expirée après ${getPolicy().idleMinutes} minutes d'inactivité. Reconnectez-vous.`, `Session expired after ${getPolicy().idleMinutes} minutes of inactivity. Please sign in again.`)}</div>}
         <form onSubmit={submit} className="auth-fields" noValidate>
           <Field icon={Mail} label={t("Email professionnel", "Work email")} error={!!err}>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" placeholder="prenom.nom@banque.fr" required autoFocus />
           </Field>
           <PasswordInput label={t("Mot de passe", "Password")} value={pw} onChange={setPw} autoComplete="current-password" error={!!err} />
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <span className="t-sm muted">{t(`Déconnexion auto. après ${IDLE_MINUTES} min`, `Auto sign-out after ${IDLE_MINUTES} min`)}</span>
+            <span className="t-sm muted">{t(`Déconnexion auto. après ${getPolicy().idleMinutes} min`, `Auto sign-out after ${getPolicy().idleMinutes} min`)}</span>
             <Link to="/mot-de-passe-oublie" className="t-sm auth-link">{t("Mot de passe oublié ?", "Forgot password?")}</Link>
           </div>
           <AnimatePresence>{err && <motion.div className="auth-alert error" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0 }} role="alert"><X size={18} />{err}</motion.div>}</AnimatePresence>

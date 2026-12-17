@@ -20,7 +20,8 @@ function Slider({ label, value, min, max, step, onChange, unit = "" }: { label: 
   );
 }
 
-export default function OpsBusiness({ outage, setOutage }: { outage: Outage; setOutage: (o: Outage) => void }) {
+export default function OpsBusiness({ outage, setOutage, mode = "business" }: { outage: Outage; setOutage: (o: Outage) => void; mode?: "business" | "system" }) {
+  const sys = mode === "system";
   const { toast, log, notify, t } = useApp();
   const [p, setP] = useState({ alerts: 73080, minSaved: 3, review: 0.5, rate: 45, frauds: 14200, recallGain: 2, loss: 500, setup: 120000, run: 40000 });
   const set = (k: keyof typeof p) => (v: number) => setP({ ...p, [k]: v });
@@ -49,7 +50,9 @@ export default function OpsBusiness({ outage, setOutage }: { outage: Outage; set
 
   return (
     <Page>
-      <PageHead title={t("Exploitation et ROI", "Operations & ROI")} description={t("Surveiller le système, simuler une panne et chiffrer la valeur créée pour l'équipe fraude.", "Monitor the system, simulate an outage and put a figure on the value created for the fraud team.")} />
+      {sys
+        ? <PageHead title={t("Supervision du système", "System monitoring")} description={t("Disponibilité des services, latence, dérive des données et tests de panne. Vue technique de la DSI, sans données client.", "Service availability, latency, data drift and outage drills. IT view, with no customer data.")} />
+        : <PageHead title={t("Pilotage et ROI", "Performance & ROI")} description={t("Santé du système, coût d'une panne et valeur créée pour l'équipe anti-fraude.", "System health, cost of an outage and value created for the fraud team.")} />}
 
       <div className="grid g-4 mb">
         {services.map((s) => (
@@ -95,13 +98,13 @@ export default function OpsBusiness({ outage, setOutage }: { outage: Outage; set
         </Card>
       </div>
 
-      <Card className="mb" title={t("Simuler une panne", "Simulate an outage")} description={t("Le LLM est hors du chemin de décision : sa panne n'arrête pas la détection. Cadre : règlement DORA sur les incidents informatiques.", "The LLM is outside the decision path: its outage does not stop detection. Framework: the EU DORA regulation on ICT incidents.")}>
+      <Card className="mb" title={sys ? t("Simuler une panne", "Simulate an outage") : t("Coût d'une heure de panne", "Cost of one hour of outage")} description={t("Le LLM est hors du chemin de décision : sa panne n'arrête pas la détection. Cadre : règlement DORA sur les incidents informatiques.", "The LLM is outside the decision path: its outage does not stop detection. Framework: the EU DORA regulation on ICT incidents.")}>
         <div className="card-body">
-          <div className="grid g-2" style={{ marginBottom: 24 }}>
+          {sys && <div className="grid g-2" style={{ marginBottom: 24 }}>
             <div className="toggle-row"><Switch checked={outage.detector} onChange={flip("detector")} label={t("Détecteur indisponible", "Detector unavailable")} /><div><b>{t("Détecteur indisponible", "Detector unavailable")}</b><p className="muted t-sm">{t("Bascule sur les règles de secours.", "Switches to fallback rules.")}</p></div></div>
             <div className="toggle-row"><Switch checked={outage.llm} onChange={flip("llm")} label={t("Assistant indisponible", "Assistant unavailable")} /><div><b>{t("VPS LLM indisponible", "LLM VPS unavailable")}</b><p className="muted t-sm">{t("Les alertes s'affichent avec le top-5 SHAP brut.", "Alerts are shown with their raw SHAP top-5.")}</p></div></div>
-          </div>
-          <div className="grid g-3">
+          </div>}
+          {!sys && <div className="grid g-3">
             {[{ l: t("Tout accepter (fail-open)", "Accept everything (fail-open)"), v: cost.open, tn: "error" }, { l: t("Tout bloquer (fail-closed)", "Block everything (fail-closed)"), v: cost.closed, tn: "warning" }, { l: t("Mode dégradé (retenu)", "Degraded mode (chosen)"), v: cost.degraded, tn: "success" }].map((x) => (
               <div key={x.l} className="card" style={{ padding: 20, background: "var(--surface-2)" }}>
                 <p className="muted t-sm">{x.l}</p>
@@ -109,10 +112,11 @@ export default function OpsBusiness({ outage, setOutage }: { outage: Outage; set
                 <Badge tone={x.tn as "error"}>{t("par heure de panne · hypothèse", "per hour of outage · assumption")}</Badge>
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       </Card>
 
+{!sys && (
       <Card title={t("Simulateur de ROI", "ROI simulator")} description={t("Formules du cahier des charges. Volume d'alertes mesuré (6 090 / mois), le reste est à justifier ; le gain de rappel vient de H1.", "Formulas from the specification. Alert volume is measured (6,090 / month); the rest are assumptions to justify; the recall gain comes from H1.")}>
         <div className="card-body grid g-2" style={{ gap: 40 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -143,6 +147,7 @@ export default function OpsBusiness({ outage, setOutage }: { outage: Outage; set
           </div>
         </div>
       </Card>
+      )}
     </Page>
   );
 }

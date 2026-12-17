@@ -1,9 +1,11 @@
 // Administration: accounts, password-reset requests, sign-in history and the permission matrix.
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Copy, History, KeyRound, Lock, LockOpen, Pencil, Search, ShieldCheck, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
-import { ACTIONS, PAGES, ROLES, useAuth } from "../auth";
+import { ACTIONS, DEFAULT_POLICY, getPolicy, PAGES, ROLES, savePolicy, useAuth } from "../auth";
+import type { Policy } from "../auth";
 import type { Action, Page as PageKey, Role, User } from "../auth";
 import { Avatar, Badge, ButtonGroup, Card, CountUp, Empty, FeaturedIcon, Page, PageHead } from "../components/ui";
 import type { Tone } from "../components/ui";
@@ -107,7 +109,7 @@ export default function Admin() {
   const [editing, setEditing] = useState<User | null>(null);
   const [deleting, setDeleting] = useState<User | null>(null);
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as "users" | "demandes" | "connexions" | "droits") || "users";
+  const tab = (params.get("tab") as "users" | "demandes" | "connexions" | "droits" | "securite") || "users";
   const [q, setQ] = useState("");
   const [temp, setTemp] = useState<{ who: string; pw: string } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -149,6 +151,7 @@ export default function Admin() {
             { value: "demandes", label: `${t("Demandes", "Requests")}${pending.length ? ` (${pending.length})` : ""}` },
             { value: "connexions", label: t("Connexions", "Sign-ins") },
             { value: "droits", label: t("Matrice des droits", "Permission matrix") },
+            { value: "securite", label: t("Sécurité", "Security") },
           ]} />
           {tab === "users" && <label className="input sm" style={{ width: 300 }}><Search size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Nom, email, rôle", "Name, email, role")} /></label>}
         </div>
@@ -208,6 +211,7 @@ export default function Admin() {
           </table></div>)}
 
         {tab === "droits" && <PermissionMatrix />}
+        {tab === "securite" && <SecurityPolicy />}
       </Card>
 
       <AnimatePresence>{editing && <EditUserModal u={editing} onClose={() => setEditing(null)} />}</AnimatePresence>
@@ -223,8 +227,8 @@ function PermissionMatrix() {
   const { t, lang } = useApp();
   const roles = Object.keys(ROLES) as Role[];
   const pageNames: Record<PageKey, [string, string]> = {
-    dashboard: ["Tableau de bord", "Dashboard"], alertes: ["Alertes", "Alerts"], escalades: ["Escalades", "Escalations"], reclamations: ["Réclamations", "Complaints"], annonces: ["Annonces", "Announcements"], assistant: ["Assistant", "Assistant"], lab: ["Lab synthétique", "Synthetic lab"],
-    benchmark: ["Benchmark", "Benchmark"], ops: ["Exploitation et ROI", "Operations & ROI"], audit: ["Journal d'audit", "Audit log"],
+    dashboard: ["Tableau de bord", "Dashboard"], alertes: ["Alertes", "Alerts"], escalades: ["Escalades", "Escalations"], systeme: ["Supervision système", "System monitoring"], reclamations: ["Réclamations", "Complaints"], annonces: ["Annonces", "Announcements"], assistant: ["Assistant", "Assistant"], lab: ["Lab synthétique", "Synthetic lab"],
+    benchmark: ["Benchmark", "Benchmark"], ops: ["Pilotage et ROI", "Performance & ROI"], audit: ["Journal d'audit", "Audit log"],
     parametres: ["Paramètres", "Settings"], admin: ["Administration", "Administration"], profil: ["Mon profil", "My profile"],
   };
   const actionNames: Record<Action, [string, string]> = {
@@ -243,5 +247,30 @@ function PermissionMatrix() {
         {(Object.keys(ACTIONS) as Action[]).map((a) => <tr key={a}><td>{actionNames[a][lang === "fr" ? 0 : 1]}</td>{roles.map((r) => cell(ACTIONS[a].includes(r), r))}</tr>)}
       </tbody>
     </table></div>
+  );
+}
+
+function SecurityPolicy() {
+  const { t, log, toast } = useApp();
+  const [p, setP] = useState<Policy>(getPolicy);
+  const num = (k: keyof Policy, min: number, max: number) => (
+    <span className="input" style={{ width: 120 }}><input type="number" min={min} max={max} value={p[k] as number} onChange={(e) => setP({ ...p, [k]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })} /></span>
+  );
+  const rows: [string, string, ReactNode][] = [
+    [t("Tentatives avant verrouillage", "Attempts before lock-out"), t("Le compte se verrouille après ce nombre d'échecs. Seul un administrateur le débloque.", "The account locks after this many failures. Only an administrator unlocks it."), num("maxFailed", 2, 10)],
+    [t("Déconnexion après inactivité (min)", "Sign-out after inactivity (min)"), t("Recommandé : 15 minutes pour un poste bancaire.", "Recommended: 15 minutes for a banking workstation."), num("idleMinutes", 1, 120)],
+    [t("Longueur minimale du mot de passe", "Minimum password length"), t("Appliquée aux nouveaux mots de passe.", "Applied to new passwords."), num("minLength", 8, 32)],
+    [t("Renouvellement du mot de passe (jours)", "Password renewal (days)"), t("Rappel affiché à l'utilisateur.", "Reminder shown to the user."), num("passwordDays", 30, 365)],
+  ];
+  return (
+    <div className="card-body">
+      {rows.map(([title, desc, input]) => <div key={title} className="setting"><div><h3>{title}</h3><p>{desc}</p></div><div>{input}</div></div>)}
+      <div className="setting"><div><h3>{t("Changement obligatoire après réinitialisation", "Mandatory change after a reset")}</h3><p>{t("L'utilisateur doit choisir son mot de passe à la connexion suivante.", "The user must choose their password at next sign-in.")}</p></div>
+        <div><label className="check-row" style={{ padding: 0 }}><input type="checkbox" checked={p.forceChangeOnReset} onChange={(e) => setP({ ...p, forceChangeOnReset: e.target.checked })} />{t("Activé", "On")}</label></div></div>
+      <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
+        <button className="btn" onClick={() => setP(DEFAULT_POLICY)}>{t("Valeurs recommandées", "Recommended values")}</button>
+        <button className="btn primary" onClick={() => { savePolicy(p); log({ action: t("politique de sécurité modifiée", "security policy changed"), target: "plateforme", status: "ok" }); toast({ tone: "success", title: t("Politique enregistrée", "Policy saved") }); }}>{t("Enregistrer", "Save")}</button>
+      </div>
+    </div>
   );
 }

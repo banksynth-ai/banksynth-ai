@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 
 export type Role = "analyst" | "supervisor" | "auditor" | "admin";
-export type Page = "dashboard" | "alertes" | "escalades" | "reclamations" | "assistant" | "lab" | "benchmark" | "ops" | "audit" | "annonces" | "parametres" | "admin" | "profil";
+export type Page = "dashboard" | "alertes" | "escalades" | "reclamations" | "assistant" | "lab" | "benchmark" | "ops" | "systeme" | "audit" | "annonces" | "parametres" | "admin" | "profil";
 export type Action = "decide" | "explain" | "block" | "export_audit" | "manage_users" | "edit_settings" | "simulate_outage" | "view_all_audit";
 
 export const ROLES: Record<Role, { fr: string; en: string; tone: "brand" | "blue" | "warning" | "success"; descFr: string; descEn: string }> = {
@@ -25,7 +25,8 @@ export const PAGES: Record<Page, Role[]> = {
   assistant: ["analyst", "supervisor"],
   lab: ["supervisor", "auditor"],
   benchmark: ["supervisor", "auditor"],
-  ops: ["supervisor", "auditor", "admin"],
+  ops: ["supervisor", "auditor"],
+  systeme: ["admin"],
   audit: ["analyst", "supervisor", "auditor", "admin"],
   parametres: ["analyst", "supervisor", "auditor", "admin"],
   annonces: ["admin"],
@@ -42,7 +43,7 @@ export const ACTIONS: Record<Action, Role[]> = {
   view_all_audit: ["supervisor", "auditor", "admin"],
   manage_users: ["admin"],
   edit_settings: ["admin"],
-  simulate_outage: ["supervisor", "admin"],
+  simulate_outage: ["admin"],
 };
 
 export interface User {
@@ -54,8 +55,14 @@ export interface ResetRequest { id: number; email: string; userId?: string; at: 
 export interface LoginEvent { id: number; at: string; email: string; ok: boolean; reason?: string }
 export type LoginResult = { ok: true; user: User } | { ok: false; reason: "unknown" | "bad_password" | "locked" | "disabled"; left?: number };
 
-const MAX_FAILED = 3;
-export const IDLE_MINUTES = 15;
+/** Security policy, editable by the administrator (Administration → Sécurité). */
+export interface Policy { maxFailed: number; idleMinutes: number; minLength: number; forceChangeOnReset: boolean; passwordDays: number }
+export const DEFAULT_POLICY: Policy = { maxFailed: 3, idleMinutes: 15, minLength: 10, forceChangeOnReset: true, passwordDays: 90 };
+export function getPolicy(): Policy {
+  try { return { ...DEFAULT_POLICY, ...JSON.parse(localStorage.getItem("bs-policy") ?? "{}") }; } catch { return DEFAULT_POLICY; }
+}
+export function savePolicy(p: Policy) { try { localStorage.setItem("bs-policy", JSON.stringify(p)); } catch { /* ignore */ } }
+export const IDLE_MINUTES = DEFAULT_POLICY.idleMinutes;
 
 /** Demo passwords: shown on the sign-in page, on purpose. */
 export const DEMO_ACCOUNTS: { email: string; password: string; role: Role }[] = [
@@ -86,7 +93,7 @@ export async function sha256(text: string): Promise<string> {
 /** Password rules shown live in the form. */
 export function passwordChecks(pw: string) {
   return [
-    { ok: pw.length >= 10, fr: "10 caractères minimum", en: "At least 10 characters" },
+    { ok: pw.length >= getPolicy().minLength, fr: `${getPolicy().minLength} caractères minimum`, en: `At least ${getPolicy().minLength} characters` },
     { ok: /[A-Z]/.test(pw) && /[a-z]/.test(pw), fr: "Majuscules et minuscules", en: "Upper and lower case" },
     { ok: /\d/.test(pw), fr: "Au moins un chiffre", en: "At least one digit" },
     { ok: /[^A-Za-z0-9]/.test(pw), fr: "Au moins un symbole", en: "At least one symbol" },
@@ -171,10 +178,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (u.status === "locked") { record(email, false, "locked"); return { ok: false, reason: "locked" }; }
     if ((await sha256(password)) !== u.hash) {
       const failed = u.failed + 1;
-      const locked = failed >= MAX_FAILED;
+      const locked = failed >= getPolicy().maxFailed;
       setUsers((all) => all.map((x) => (x.id === u.id ? { ...x, failed, status: locked ? "locked" : x.status } : x)));
       record(email, false, locked ? "locked_now" : "bad_password");
-      return locked ? { ok: false, reason: "locked" } : { ok: false, reason: "bad_password", left: MAX_FAILED - failed };
+      return locked ? { ok: false, reason: "locked" } : { ok: false, reason: "bad_password", left: getPolicy().maxFailed - failed };
     }
     const updated = { ...u, failed: 0, lastLogin: stamp() };
     setUsers((all) => all.map((x) => (x.id === u.id ? updated : x)));
@@ -197,7 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
     events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
     const timer = window.setInterval(() => {
-      if (Date.now() - lastActive.current > IDLE_MINUTES * 60_000) logout("idle");
+      if (Date.now() - lastActive.current > getPolicy().idleMinutes * 60_000) logout("idle");
     }, 15_000);
     return () => { events.forEach((e) => window.removeEventListener(e, bump)); window.clearInterval(timer); };
   }, [sessionId, logout]);
@@ -220,7 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback(async (userId: string) => {
     const pw = tempPassword();
     const hash = await sha256(pw);
-    setUsers((all) => all.map((x) => (x.id === userId ? { ...x, hash, mustChange: true, failed: 0, status: x.status === "disabled" ? "disabled" : "active" } : x)));
+    setUsers((all) => all.map((x) => (x.id === userId ? { ...x, hash, mustChange: getPolicy().forceChangeOnReset, failed: 0, status: x.status === "disabled" ? "disabled" : "active" } : x)));
     setRequests((r) => r.map((q) => (q.userId === userId && q.status === "pending" ? { ...q, status: "done" } : q)));
     return pw;
   }, []);

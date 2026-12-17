@@ -255,9 +255,9 @@
 .demo-acc small { color: var(--text-3); font-size: 12px; }
 .auth-legal { color: var(--text-4); text-align: center; }
 .auth code { font-family: var(--mono); font-size: 11.5px; }
-.auth-art { position: relative; overflow: hidden; color: #fff; display: flex; align-items: center; justify-content: center; padding: 48px;
-  background: radial-gradient(90% 70% at 80% 10%, #1E40AF, transparent 60%), radial-gradient(80% 60% at 10% 100%, #0E9384, transparent 55%), #081C3A; }
-.auth-art::after { content: ""; position: absolute; inset: 0; opacity: .14; background-image: linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px); background-size: 48px 48px; }
+.auth-art { position: relative; overflow: hidden; color: #fff; display: flex; align-items: flex-end; justify-content: center; padding: 48px; background: #04070F; isolation: isolate; }
+.auth-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% center; z-index: -2; }
+.auth-art::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(4,7,15,.15) 0%, rgba(4,7,15,.55) 45%, rgba(4,7,15,.95) 100%); }
 .auth-art-inner { position: relative; z-index: 1; max-width: 440px; width: 100%; }
 .lp-eyebrow-dark { font-size: 13px; color: #B9C7DD; }
 .auth-big { font-size: 120px; line-height: 1; font-weight: 700; letter-spacing: -0.06em; margin-top: 8px; }
@@ -381,3 +381,17 @@
   .table-wrap { overflow-x: auto; }
   .card-head .row, .card-body .row { flex-wrap: wrap; }
 }
+.auth-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.auth-badges span { font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(8px); }
+.auth-big { font-size: 96px !important; }
+
+/* ============ Role homes ============ */
+.kpi { all: unset; box-sizing: border-box; display: grid; gap: 14px; width: 100%; padding: 20px 24px; cursor: pointer; border-radius: inherit; }
+.kpi:disabled { cursor: default; }
+.kpi:not(:disabled):hover { background: var(--surface-2); }
+.kpi:focus-visible { box-shadow: var(--ring); }
+.home-list { display: grid; padding: 0 0 8px; }
+.home-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--border); cursor: pointer; font-size: 14px; }
+.home-row:hover { background: var(--surface-2); }
+.home-row.static { cursor: default; }
+.home-row.static:hover { background: transparent; }
