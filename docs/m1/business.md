@@ -84,9 +84,11 @@ Le gain de rappel (0,5 à 3 pts) et la perte moyenne par fraude (300 à 800 €)
 | Rappel à 5 % FPR, mois 6 | ≈ 64 % (calculé) | **52,9 %** (mesuré, 5 graines) ; 51,9 % sur le mois 7 | `experiments/m3/resume.csv` |
 | Taux de fraude du mois 6 | 1,1 % (hypothèse) | **1,34 %** (mesuré) | `docs/m1/resultats_eda_gates.md` |
 | Fraudes par an | 14 220 | **≈ 16 540** (calculé : 11 029 fraudes ÷ 8 mois × 12) | idem |
-| Fraudes évitées, scénario central | 142 240 € | **≈ 165 400 €** (calculé : 16 540 × 2 pts × 500 €) | |
-| Gain net, scénario central | 279 265 € | **≈ 302 400 €** (calculé) | |
-| ROI année 1, scénario central | +74,5 % | **≈ +89 %** (calculé) | |
+| Gain de rappel dû aux fraudes synthétiques | +2 pts (hypothèse H1) | **0** : H1 rejetée, −0,13 pt ± 1,26 (mesuré) | `experiments/j1/summary.md` |
+| Alertes avec explication vérifiée | 100 % | **83,3 %** (mesuré) | `experiments/llm_summary.csv` |
+| Gain net par an | 279 265 € | **114 142 €** (calculé) | `reports/RAPPORT_FINAL.md`, section 7 |
+| ROI année 1 | +74,5 % | **−28,7 %** (calculé) | idem |
+| ROI sur 3 ans | +249 % | **+42,7 %** (calculé) | idem |
 
-**Attention** : le gain de 2 points de rappel reste une **hypothèse** tant que les résultats J1 (M2) ne sont pas
-publiés. Sans ce gain, le gain net est de 137 025 € et le ROI de **−14 %** (calculé). Le rapport doit le dire.
+Le nombre de fraudes par an ne change plus le ROI, puisque le gain de rappel mesuré est nul. Le point à
+mesurer en pilote est le temps gagné par alerte : il faut 4 minutes pour rentabiliser la première année.

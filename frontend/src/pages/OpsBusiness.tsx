@@ -27,10 +27,11 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
   const { toast, log, notify, t, lang } = useApp();
   const live = useSupervision(); // null in demo mode
   const metrics = live?.metrics, health = live?.health;
-  const [p, setP] = useState({ alerts: 73080, minSaved: 3, review: 0.5, rate: 45, frauds: 14200, recallGain: 2, loss: 500, setup: 120000, run: 40000 });
+  const [p, setP] = useState({ alerts: 73080, minSaved: 3, review: 0.5, explained: 83.3, rate: 45, frauds: 16540, recallGain: 0, loss: 500, setup: 120000, run: 40000 });
   const set = (k: keyof typeof p) => (v: number) => setP({ ...p, [k]: v });
   const r = useMemo(() => {
-    const gross = (p.alerts * p.minSaved / 60) * p.rate, review = (p.alerts * p.review / 60) * p.rate, fraud = p.frauds * (p.recallGain / 100) * p.loss;
+    const explained = p.alerts * p.explained / 100; // no verified explanation, no time saved
+    const gross = (explained * p.minSaved / 60) * p.rate, review = (explained * p.review / 60) * p.rate, fraud = p.frauds * (p.recallGain / 100) * p.loss;
     const net = gross - review + fraud, total = p.setup + p.run;
     return { gross, review, fraud, net, total, roi: ((net - total) / total) * 100, payback: net - p.run > 0 ? (p.setup / (net - p.run)) * 12 : null };
   }, [p]);
@@ -141,11 +142,12 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
       </Card>
 
 {!sys && (
-      <Card title={t("Simulateur de ROI", "ROI simulator")} description={t("Formules du cahier des charges. Volume d'alertes mesuré par l'équipe (6 090 / mois), le reste est une hypothèse à justifier ; le gain de rappel vient de H1.", "Formulas from the specification. Alert volume is measured (6,090 / month); the rest are assumptions to justify; the recall gain comes from H1.")}>
+      <Card title={t("Simulateur de ROI", "ROI simulator")} description={t("Formules du cahier des charges. Volume d'alertes mesuré par l'équipe (6 090 / mois), le reste est une hypothèse à justifier ; le gain de rappel mesuré est nul (H1 rejetée).", "Formulas from the specification. Alert volume is measured (6,090 / month); the rest are assumptions to justify; the measured recall gain is zero (H1 rejected).")}>
         <div className="card-body grid g-2" style={{ gap: 40 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <Slider label={t("Alertes par an", "Alerts per year")} value={p.alerts} min={30000} max={150000} step={1000} onChange={set("alerts")} />
             <Slider label={t("Minutes gagnées par alerte", "Minutes saved per alert")} value={p.minSaved} min={0} max={6} step={0.5} onChange={set("minSaved")} />
+            <Slider label={t("Alertes avec explication vérifiée", "Alerts with a verified explanation")} value={p.explained} min={0} max={100} step={0.1} onChange={set("explained")} unit=" %" />
             <Slider label={t("Minutes de relecture", "Review minutes")} value={p.review} min={0} max={2} step={0.25} onChange={set("review")} />
             <Slider label={t("Coût horaire analyste", "Analyst hourly cost")} value={p.rate} min={30} max={70} step={1} onChange={set("rate")} unit=" €" />
             <Slider label={t("Gain de rappel", "Recall gain")} value={p.recallGain} min={0} max={5} step={0.5} onChange={set("recallGain")} unit=" pts" />

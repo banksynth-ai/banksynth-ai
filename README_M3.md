@@ -218,9 +218,11 @@ disque.
    juste sous la référence (2,775 contre 2,812). Un générateur parfait pourrait donc être rejeté.
 4. **Prévenir M1** : le taux de fraude du mois 6 est de 1,34 % (pas 1,1 %) et le rappel de 53 % (pas
    64 %). Les 64 %, 107 760 demandes et 14 224 fraudes par an du dossier sont à recalculer.
-5. **Prévenir M2** : H1 se juge contre E1, soit 51,9 % sur le mois 7. Il faut donc au moins 53,9 %.
-   Garder les mêmes hyperparamètres et le même protocole de seuil.
+5. **H1 est tranchée (M2)** : rejetée. Sur le mois 7, TabDDPM fait −0,13 point ± 1,26 face à notre E1.
+   M2 retrouve exactement notre E1 (51,9 %, PR-AUC 0,217) ; **sans pondération** (E1a), il obtient 54,9 % et
+   0,219. Voir `docs/M3_explication.md`, section 1.
 6. **Voir avec M4** : la déduction de catégorie (section 8, point 6), l'énergie (`llm_calls.kwh` est vide)
    et le format attendu par l'interface.
-7. **Brancher** les vrais générateurs (M2) à la place du bouchon, quand ils seront prêts.
+7. **`/generate`** garde un générateur bouchon : les vrais générateurs de M2 tournent hors ligne
+   (`scripts/run_j1.py`), et aucun jeu n'est accepté par toutes les gates.
 8. **Ne pas relancer** `m3_entrainer.py test` après un changement du modèle.

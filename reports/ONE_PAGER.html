@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>BankSynth AI · Fiche de synthèse</title>
+<style>
+  @page { size: A4; margin: 9mm 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 8.9pt; line-height: 1.36; color: #1b2230; margin: 0; }
+  header { border-bottom: 2.2pt solid #0b3d91; padding-bottom: 4pt; margin-bottom: 5pt; display: flex; justify-content: space-between; align-items: flex-end; }
+  h1 { font-size: 17pt; margin: 0; color: #0b3d91; letter-spacing: -0.2pt; }
+  .sub { font-size: 8.6pt; color: #333; margin-top: 1pt; }
+  .meta { text-align: right; font-size: 7.4pt; color: #445; }
+  h2 { font-size: 8.9pt; text-transform: uppercase; letter-spacing: .5pt; color: #0b3d91; margin: 6pt 0 2.5pt; border-bottom: .7pt solid #c5d0e6; padding-bottom: 1pt; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12pt; }
+  p { margin: 0 0 3pt; }
+  ul { margin: 0 0 2pt 0; padding-left: 11pt; }
+  li { margin-bottom: 1.4pt; }
+  table { width: 100%; border-collapse: collapse; font-size: 8pt; margin: 1pt 0 3pt; }
+  th, td { border: .5pt solid #c2cbe0; padding: 1.6pt 3pt; text-align: left; vertical-align: top; }
+  th { background: #e9eefa; color: #0b3d91; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5pt; margin: 3pt 0 2pt; }
+  .kpi { border: .7pt solid #c5d0e6; border-radius: 3pt; padding: 3pt 5pt; background: #f6f8fd; }
+  .kpi b { display: block; font-size: 12.5pt; color: #0b3d91; }
+  .kpi span { font-size: 7.4pt; color: #334; }
+  .verdict { background: #fff4e5; border-left: 2.5pt solid #e8590c; padding: 3pt 6pt; margin: 3pt 0; }
+  .ok { background: #ebfbee; border-left: 2.5pt solid #2b8a3e; padding: 3pt 6pt; margin: 3pt 0; }
+  .s { color: #5c6475; font-size: 6.9pt; }
+  footer { margin-top: 4pt; border-top: .7pt solid #c5d0e6; padding-top: 2pt; font-size: 6.8pt; color: #556; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BankSynth AI</h1>
+    <div class="sub">Fraudes synthétiques par diffusion tabulaire et assistant multi-LLM vérifié pour expliquer les alertes de fraude à l'ouverture de compte</div>
+  </div>
+  <div class="meta">ECE Paris · MSc2 IA · Projet fil rouge 2026<br>Generative AI &amp; Diffusion (J1) · Multi-LLM &amp; Green AI (J2)<br>github.com/banksynth-ai/banksynth-ai · 17/12/2026</div>
+</header>
+
+<h2>Équipe et contributions</h2>
+<table>
+  <tr><th style="width:21%">Membre</th><th style="width:19%">Rôle</th><th>Qui a fait quoi</th></tr>
+  <tr><td><b>Mohamed Cherif Abdou</b></td><td>M1 · Données, qualité, business</td><td>EDA par mois, split temporel anti-fuite ; quality gates (validité, fidélité, réalisme, diversité, confidentialité, utilité, équité) calibrées réel ↔ réel ; jeu de test étendu ; cadrage, ROI, plan de continuité</td></tr>
+  <tr><td><b>Théo Benguigui</b></td><td>M2 · Diffusion et expériences</td><td><b>TabDDPM codé en PyTorch</b> (diffusion gaussienne + multinomiale) ; diffusion maison sur 2 variables ; Copula, CTGAN, TVAE, SMOTE-NC ; expériences E1 à E4 sur 5 graines, décision H1 ; ablations ; rapport final</td></tr>
+  <tr><td><b>Anass Abarkane</b></td><td>M3 · Détection, API, infra</td><td>Détecteur LightGBM, SHAP, équité par âge ; API FastAPI, PostgreSQL, Docker, CI ; monitoring, règles de secours, mode dégradé ; preuves de charge, d'incident et de rollback ; décision de mise en service</td></tr>
+  <tr><td><b>Malek Khelil</b></td><td>M4 · LLM, agent, interface</td><td>Cascade multi-LLM et vérificateur ; benchmark J2 (5 stratégies × 30 cas × 3, CodeCarbon), décision H2 ; agent à outils restreints ; console React ; coordination du dépôt</td></tr>
+</table>
+
+<div class="grid">
+<div>
+  <h2>Problématique et enjeux</h2>
+  <p>La fraude à l'ouverture de compte est rare (<b>1,1 %</b> des demandes, BAF/Feedzai, 1 M de lignes). À 5 % de faux positifs, LightGBM produit <b>6 090 alertes par mois, dont 87,5 % de fausses</b>, et un score que l'analyste ne peut pas expliquer.</p>
+  <ul>
+    <li><b>Enjeu technique :</b> mieux apprendre une classe rare sans fuite temporelle, sans biais aggravé et sans copier de vrais clients.</li>
+    <li><b>Enjeu métier :</b> réduire le temps d'analyse par alerte sans jamais laisser un LLM décider ni afficher une explication fausse.</li>
+  </ul>
+  <h2>Solution</h2>
+  <ul>
+    <li><b>J1 :</b> 5 façons de créer des fraudes, entraînées sur les seules fraudes du train, contrôlées par des quality gates, puis testées contre 2 baselines simples sur le même détecteur (seuil à 5 % FPR sur le mois 6, test sur le mois 7, 5 graines, bootstrap apparié, règle fixée avant les résultats).</li>
+    <li><b>J2 :</b> règles → Qwen2.5 1.5B → vérificateur déterministe (facteurs, valeurs, sens d'effet face au top-5 SHAP) → Mistral 7B seulement si rejet → abstention. 100 % local (Ollama).</li>
+    <li><b>Plateforme :</b> FastAPI, PostgreSQL, Docker, console React, monitoring, mode dégradé, 145 tests en CI.</li>
+  </ul>
+</div>
+<div>
+  <h2>Principaux résultats (mesurés)</h2>
+  <div class="kpis">
+    <div class="kpi"><b>0,38</b><span>AUC réel / synthétique de TabDDPM (gate ≤ 0,65 ; autres générateurs 0,94-0,99)</span></div>
+    <div class="kpi"><b>0</b><span>copie de client réel ; DCR = celle de fraudes réelles inconnues</span></div>
+    <div class="kpi"><b>83 %</b><span>explications conformes avec la cascade, contre 43 % pour un LLM seul</span></div>
+    <div class="kpi"><b>0</b><span>explication fausse affichée, contre 38 pour un LLM seul</span></div>
+  </div>
+  <div class="verdict"><b>H1 rejetée (J1).</b> TabDDPM est le meilleur générateur, mais aucun jeu synthétique ne bat le détecteur sans rééquilibrage (PR-AUC 0,219, rappel 54,9 %). Avec TabDDPM : PR-AUC 0,215 (IC du gain [−0,007 ; +0,002]), rappel 51,8 %. CTGAN, TVAE et la Copula dégradent la détection de façon significative. <b>En revanche</b>, entraîné <i>sans aucune fraude réelle</i>, le détecteur garde 83 % de sa PR-AUC avec TabDDPM, contre environ 30 % avec les autres : un vrai atout pour partager des données.</div>
+  <div class="verdict"><b>H2 rejetée par sa règle (J2)</b> malgré +40 pts de conformité : p95 de 50 s sur CPU (cible 15 s) et 2 cas d'injection où la cascade s'abstient. Elle reste le mode par défaut, car elle est la seule sans réponse fausse. Énergie : 0,013 g CO₂e par réponse conforme (CodeCarbon).</div>
+  <div class="ok"><b>Exploitation : GO sous conditions (M3).</b> /score p95 = 44 ms, 132 req/s, 100 % de succès ; panne détectée en moins de 15 s, rollback en 6,9 s sans perte. Conditions : explication calculée en arrière-plan, authentification de l'API, traitement du biais d'âge (ratio de FPR 0,33).</div>
+  <h2>Valeur métier</h2>
+  <p>Avec le gain de rappel mesuré (0 au lieu des +2 pts supposés) et 83 % d'alertes expliquées, le ROI de l'année 1 passe de +75 % à <b>−29 %</b>, avec un retour en 19 mois et +43 % sur 3 ans (<span class="s">coûts et minutes = hypothèses</span>). <b>Seuil : 4 min gagnées par alerte.</b> Recommandation : pilote de 3 mois avec mesure chronométrée, et génération synthétique réservée aux jeux de test partageables.</p>
+</div>
+</div>
+<footer><span>Statuts : mesuré · calculé · estimé · hypothèse. Données BAF CC BY-NC-SA 4.0, jamais versionnées. Prototype académique, aucune décision automatique sur un client.</span><span>Détails : reports/RAPPORT_FINAL.md</span></footer>
+</body>
+</html>

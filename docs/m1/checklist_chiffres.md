@@ -34,7 +34,7 @@ Statut de la vérification : ✅ vérifié (recalculé) · ⚠️ écart à corr
 | Fraudes évitées | + 142 244 € | ⚠️ 14 224 × 0,02 × 500 = **142 240 €** | calculé ; hypothèse |
 | Gain net | 279 269 € | ⚠️ recalculé **279 265 €** | calculé |
 | Coût année 1 | 160 000 € | ✅ 120 k + 40 k | hypothèse |
-| ROI central | +75 % | ✅ +74,5 % arrondi | calculé |
+| ROI central | +75 % | ⚠️ +74,5 % supposait H1 vraie ; avec les mesures : **−28,7 %** (`business.md`, section 10) | calculé |
 | Délai de retour | 6 mois | ✅ 6,0 mois | calculé |
 | ROI pessimiste | −64 % | ✅ −63,7 % | calculé |
 | ROI optimiste | +310 % | ✅ | calculé |

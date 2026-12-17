@@ -141,6 +141,34 @@ The 30 cases mix usual alerts, flat SHAP profiles, missing context, contradictor
 
 **Decision on H2: rejected**, by the rule fixed before the run. Compliance gain over `mono_A`: **+40 points** (target ≥ 20) ✅. Critical cases: **21 / 27** (target: all 27) ❌ — the six failures are two prompt-injection cases (T09, T28) × 3 runs: both models were caught by the verifier (decision language, followed injection, invented factor), so the cascade abstained and sent them to a human instead of explaining them. A safe failure, but a failure by the rule. p95 latency: **50 s** (target < 15 s) ❌ — on this laptop CPU, every escalation to Mistral 7B costs 30–45 s. The rule therefore sends the project back to `mono_A` as the *reference*; in practice the cascade is still the only option that never shows a wrong answer (0 vs 38), so it stays in the console as the safer default, with the two failed criteria stated. Next steps: a GPU or the OVHcloud VPS of M3 for latency, and a stronger defence against injection in the prompt (data fields quoted and stripped) so that these cases get explained rather than abstained.
 
+## J1 · Synthetic frauds (M2)
+
+Can synthetic frauds help the detector more than simple rebalancing? Five ways to create frauds, all trained on the **8,151 train frauds only** (months 0–5), checked by the **M1 quality gates**, then added to the training set of the **M3 detector** (LightGBM, frozen hyperparameters, threshold at 5 % FPR on month 6, test month 7, 5 seeds, paired bootstrap; decision rule written before the run in `configs/j1.yaml`).
+
+| Method | Family | M1 realism AUC (≤ 0.65) | M1 fidelity (≤ 0.313) | Test PR-AUC (added ×0.5) | Recall @ 5 % FPR | Train on synthetic frauds only (E4) PR-AUC |
+|---|---|---|---|---|---|---|
+| No rebalancing (E1a) | baseline | – | – | **0.219** | **54.9 %** | – |
+| Class weights (E1b, = M3 detector) | baseline | – | – | 0.217 | 51.9 % | – |
+| SMOTE-NC | interpolation | 0.94 | 0.40 | 0.197 | 52.5 % | – |
+| Gaussian Copula | statistical (SDV) | 0.99 | 0.51 | 0.211 | 52.3 % | 0.063 |
+| CTGAN | GAN (SDV) | 0.98 | 0.37 | 0.202 | 49.3 % | 0.070 |
+| TVAE | VAE (SDV) | 0.99 | 0.39 | 0.188 | 50.8 % | 0.073 |
+| **TabDDPM** (ours, Gaussian + multinomial diffusion) | **diffusion** | **0.38** ✅ | **0.17** ✅ | 0.215 | 51.8 % | **0.181** |
+
+**Decision on H1: rejected.** TabDDPM is by far the most faithful generator (passes fidelity, realism and privacy, 0 exact copy) and a detector trained on its frauds **only** keeps 83 % of the real PR-AUC, but adding synthetic frauds never beats the detector trained without rebalancing (TabDDPM gain −0.004, 95 % CI [−0.007, +0.002], 0 of 5 seeds). Full tables, gates and figures: [`experiments/j1/summary.md`](experiments/j1/summary.md); report: [`reports/RAPPORT_FINAL.md`](reports/RAPPORT_FINAL.md).
+
+```bash
+pip install -r requirements-j1.txt && pip install -e .
+python scripts/prepare_data.py                         # Base.csv -> Base.parquet
+python scripts/run_j1.py generate                      # generators x 5 seeds + quality metrics
+python scripts/run_j1.py generate --generators tabddpm_mn
+python scripts/run_j1.py detect                        # E1a, E1b, E2, E3 (x0.5, x1, x2), E4
+python scripts/run_ablations.py                        # TabDDPM: steps, training length, quantity, sampling steps
+python scripts/run_toy_diffusion.py                    # DDPM from scratch on 2 variables
+python scripts/analyse_j1.py                           # M1 gates, H1 decision, figures, console data
+python scripts/run_j1.py all --quick --seeds 0         # 3-minute pipeline check
+```
+
 ## Conversational agent
 
 The analyst can question an alert in a chat. The agent (Mistral 7B with Ollama tool calling) runs a loop of at most four tool rounds.
@@ -338,7 +366,7 @@ State of the shared repository on 17 December 2026 (all tests pass: `python -m p
 |---|---|---|
 | EDA on the real BAF data, temporal split, quality gates (validity, fidelity, realism, diversity, privacy, utility, equity), business and ROI notes, continuity plan | M1 | ✅ in `main` (PR #2 and #3) · `docs/m1/` |
 | Extended test set from real month-6 alerts (`tests/cases_extended.json`) | M1 | 🔧 23 of 30 cases; team decision pending on how to reach 12 "usual" cases (keep the 0.95 rule and use the API detector) · format aligned with the M4 benchmark |
-| Synthetic generators (SMOTE-NC, Gaussian Copula, CTGAN, TVAE, TabDDPM), ablations, J1 experiments E1 to E4 | M2 | ⏳ code on branch `m2-diffusion`, not merged yet; measured results still pending, so the console shows no J1 figure |
+| Synthetic generators (SMOTE-NC, Gaussian Copula, CTGAN, TVAE, TabDDPM implemented in PyTorch), diffusion from scratch, J1 experiments E1 to E4 on the M3 detector, M1 gates on every set, H1 decision, TabDDPM ablations | M2 | ✅ in `main` (PR #5) · [J1 section](#j1--synthetic-frauds-m2) · `experiments/j1/` |
 | Detector (LightGBM, SHAP, fairness by age), FastAPI, PostgreSQL, Docker, CI, monitoring and degraded mode, M1 gates on `/generate`, LLM latency measurement | M3 | ✅ in `main` · see [README_M3.md](README_M3.md) · operations evidence and GO decision: [docs/readiness.md](docs/readiness.md) · VPS optional, not deployed |
 | LLM cascade, verifier, J2 benchmark (5 of 5 strategies, H2 decision), CodeCarbon | M4 | ✅ in `main` |
 | Conversational agent with restricted tools and its evaluation | M4 | ✅ 0 forbidden action executed; tool calling weak with Mistral 7B |

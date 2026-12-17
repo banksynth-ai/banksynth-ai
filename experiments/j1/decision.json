@@ -1,0 +1,100 @@
+{
+  "best_baseline_chosen_on_validation": "E1a \u00b7 No rebalancing",
+  "best_baseline_test_pr_auc": 0.2194,
+  "generators": [
+    {
+      "generator": "gaussiancopula",
+      "ratio": 0.5,
+      "gain_pr_auc_mean": -0.009,
+      "gain_ci95": [
+        -0.0139,
+        -0.0027
+      ],
+      "seeds_with_positive_gain": "0/5",
+      "delta_recall_mean": -0.0268,
+      "c1_mean_gain_positive": false,
+      "c2_ci_excludes_0": false,
+      "c3_positive_on_4_of_5": false,
+      "passes_quality_gates": false,
+      "recall_not_lower": false,
+      "wins": false
+    },
+    {
+      "generator": "ctgan",
+      "ratio": 0.5,
+      "gain_pr_auc_mean": -0.0179,
+      "gain_ci95": [
+        -0.0144,
+        -0.0022
+      ],
+      "seeds_with_positive_gain": "0/5",
+      "delta_recall_mean": -0.0562,
+      "c1_mean_gain_positive": false,
+      "c2_ci_excludes_0": false,
+      "c3_positive_on_4_of_5": false,
+      "passes_quality_gates": false,
+      "recall_not_lower": false,
+      "wins": false
+    },
+    {
+      "generator": "tvae",
+      "ratio": 0.5,
+      "gain_pr_auc_mean": -0.0313,
+      "gain_ci95": [
+        -0.0373,
+        -0.0208
+      ],
+      "seeds_with_positive_gain": "0/5",
+      "delta_recall_mean": -0.0409,
+      "c1_mean_gain_positive": false,
+      "c2_ci_excludes_0": false,
+      "c3_positive_on_4_of_5": false,
+      "passes_quality_gates": false,
+      "recall_not_lower": false,
+      "wins": false
+    },
+    {
+      "generator": "tabddpm_mn",
+      "ratio": 0.5,
+      "gain_pr_auc_mean": -0.0041,
+      "gain_ci95": [
+        -0.0065,
+        0.0017
+      ],
+      "seeds_with_positive_gain": "0/5",
+      "delta_recall_mean": -0.0312,
+      "c1_mean_gain_positive": false,
+      "c2_ci_excludes_0": false,
+      "c3_positive_on_4_of_5": false,
+      "passes_quality_gates": false,
+      "recall_not_lower": false,
+      "wins": false
+    },
+    {
+      "generator": "tabddpm",
+      "ratio": 0.5,
+      "gain_pr_auc_mean": -0.0081,
+      "gain_ci95": [
+        -0.0114,
+        -0.0012
+      ],
+      "seeds_with_positive_gain": "0/5",
+      "delta_recall_mean": -0.0162,
+      "c1_mean_gain_positive": false,
+      "c2_ci_excludes_0": false,
+      "c3_positive_on_4_of_5": false,
+      "passes_quality_gates": false,
+      "recall_not_lower": false,
+      "wins": false
+    }
+  ],
+  "verdict": "H0 kept \u2014 no difference shown: no generator beats the best simple baseline",
+  "h1_dossier": {
+    "candidate": "tabddpm_mn",
+    "reference": "E1b",
+    "recall_gain_mean": -0.0013,
+    "recall_gain_sd": 0.0126,
+    "passes_gates": false,
+    "accepted": false
+  }
+}
