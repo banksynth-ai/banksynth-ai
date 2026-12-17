@@ -277,3 +277,17 @@ def test_annonce_urgente_envoie_un_email_a_tous(client, services):
         "Coupure réseau",
         "Maintenance de l'API vendredi 22 h",
     )
+
+
+def test_changement_email_prevenu_aux_deux_adresses(client, services):
+    admin = entete(client, "admin@banksynth.demo")
+    r = client.patch(
+        "/admin/utilisateurs/U3", headers=admin, json={"email": "lea.dubois@banque.fr"}
+    )
+    assert r.status_code == 200 and r.json()["email"] == "lea.dubois@banque.fr"
+    dest = sorted(c.destinataire for c in courriels(services, "email_modifie"))
+    assert dest == ["auditeur@banksynth.demo", "lea.dubois@banque.fr"]
+    ok = client.post(
+        "/auth/connexion", json={"email": "lea.dubois@banque.fr", "password": "Auditeur#2026"}
+    )
+    assert ok.status_code == 200

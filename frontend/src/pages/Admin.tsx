@@ -142,6 +142,7 @@ export default function Admin() {
     <Page>
       <PageHead title={t("Administration", "Administration")} description={t("Comptes, rôles et sécurité d'accès. L'administrateur gère la plateforme mais ne prend aucune décision sur les alertes.", "Accounts, roles and access security. The administrator runs the platform but never decides on alerts.")}
         actions={<button className="btn primary" onClick={() => setAdding(true)}><UserPlus size={18} />{t("Ajouter un utilisateur", "Add a user")}</button>} />
+      {mode === "demo" && <div className="auth-alert warning" style={{ marginBottom: 16 }}><TriangleAlert size={18} />{t("Version démo sans serveur : les comptes restent dans ce navigateur et aucun email ne part (mot de passe temporaire affiché à l'écran). Pour les vrais emails, lancez lancer_app.bat.", "Serverless demo: accounts stay in this browser and no email is sent. For real emails, run lancer_app.bat.")}</div>}
 
       <div className="grid g-4 mb">
         {[
@@ -239,7 +240,7 @@ const MAIL_TYPE: Record<string, [string, string]> = {
   reinitialisation: ["Lien de réinitialisation", "Reset link"], invitation: ["Invitation", "Invitation"], confirmation: ["Mot de passe modifié", "Password changed"],
   verrouillage: ["Compte verrouillé", "Account locked"], alerte_admin: ["Alerte administrateur", "Admin alert"], role: ["Changement de rôle", "Role change"],
   reclamation: ["Nouvelle réclamation", "New complaint"], attribution: ["Réclamation attribuée", "Complaint assigned"], reclamation_close: ["Réclamation close", "Complaint closed"],
-  escalade: ["Escalade à valider", "Escalation to sign off"], escalade_decision: ["Décision d'escalade", "Escalation decision"], annonce: ["Annonce", "Announcement"],
+  escalade: ["Escalade à valider", "Escalation to sign off"], email_modifie: ["Adresse modifiée", "Address changed"], escalade_decision: ["Décision d'escalade", "Escalation decision"], annonce: ["Annonce", "Announcement"],
 };
 
 /** Every email sent by the platform, with its delivery status (the content is never stored). */

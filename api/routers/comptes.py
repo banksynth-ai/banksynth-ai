@@ -465,8 +465,34 @@ def modifier_utilisateur(
         email = _norme(entree.email)
         if s.scalar(select(Utilisateur).where(Utilisateur.email == email)):
             raise HTTPException(409, {"raison": "email_existe"})
-        u.email = email
+        ancien_email, u.email = u.email, email
         changes.append("email")
+        # La nouvelle adresse reçoit la confirmation, l'ancienne est prévenue (vol de compte).
+        msg.envoyer(
+            s,
+            email,
+            "Votre adresse de connexion a changé",
+            "email_modifie",
+            "Nouvelle adresse de connexion",
+            [
+                f"Bonjour {u.nom},",
+                f"L'administrateur a changé l'adresse de votre compte : connectez-vous "
+                f"désormais avec <b>{email}</b>. Votre mot de passe ne change pas.",
+            ],
+            ("Se connecter", msg.lien("/connexion")),
+        )
+        msg.envoyer(
+            s,
+            ancien_email,
+            "Votre adresse de connexion a changé",
+            "email_modifie",
+            "Adresse de connexion modifiée",
+            [
+                f"Bonjour {u.nom},",
+                f"Votre compte utilise maintenant l'adresse {email}. "
+                "Si vous n'êtes pas au courant, prévenez immédiatement l'équipe sécurité.",
+            ],
+        )
     if entree.role is not None and entree.role != u.role:
         if entree.role not in ROLES:
             raise HTTPException(422, "Rôle inconnu")

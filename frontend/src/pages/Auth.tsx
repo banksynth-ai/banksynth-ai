@@ -97,6 +97,7 @@ export function Login() {
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="auth-title">{t("Connexion à la console", "Sign in to the console")}</h1>
         <p className="muted">{t("Accès réservé à l'équipe anti-fraude, au contrôle interne et à la DSI.", "For the fraud team, internal control and IT only.")}</p>
+        {mode === "demo" && <div className="auth-alert warning"><TriangleAlert size={18} />{t("Version démo sans serveur : rien n'est enregistré dans la base et aucun email n'est envoyé. La vraie application se lance avec lancer_app.bat.", "Serverless demo: nothing is saved in the database and no email is sent. The real app starts with lancer_app.bat.")}</div>}
         {expired && <div className="auth-alert warning"><TriangleAlert size={18} />{t(`Session expirée après ${getPolicy().idleMinutes} minutes d'inactivité. Reconnectez-vous.`, `Session expired after ${getPolicy().idleMinutes} minutes of inactivity. Please sign in again.`)}</div>}
         <form onSubmit={submit} className="auth-fields" noValidate>
           <Field icon={Mail} label={t("Email professionnel", "Work email")} error={!!err}>
