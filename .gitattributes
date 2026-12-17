@@ -1,2 +1,5 @@
 # Un script shell avec des fins de ligne Windows ne démarre pas dans un conteneur Linux.
 *.sh text eol=lf
+# Le modèle LightGBM et ses métadonnées doivent rester en LF : avec CRLF (Git sous Windows),
+# LightGBM refuse le fichier (« Model format error ») et l API démarre sans détecteur.
+artifacts/** -text
