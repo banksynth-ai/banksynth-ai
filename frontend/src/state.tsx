@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import { ROLES, useAuth } from "./auth";
 import type { Role } from "./auth";
+import { DEMO } from "./api";
+import { api, errorText } from "./backend";
 
 export type Lang = "fr" | "en";
 export type Decision = "fraude" | "legitime" | "escalade";
@@ -50,13 +52,24 @@ const SEED_NOTICES = (): Notice[] => [
   { id: 5, title: "Bienvenue sur la console", body: "Votre espace est adapté à votre rôle. Ctrl K pour tout trouver.", en: { title: "Welcome to the console", body: "Your workspace fits your role. Ctrl K to find anything." }, when: "5 h", unread: true, to: "/profil", tone: "brand" },
 ];
 
+// Events that the API already records itself (it writes the audit log, the notifications and the emails).
+// In API mode these calls are skipped so nothing appears twice; in demo mode they feed the browser-only log.
+let local: { log: Ctx["log"]; notify: Ctx["notify"] } | null = null;
+export function logLocal(e: Parameters<Ctx["log"]>[0]) { if (DEMO) local?.log(e); }
+export function notifyLocal(n: Parameters<Ctx["notify"]>[0]) { if (DEMO) local?.notify(n); }
+
+interface ApiNotice { id: number; title: string; body: string; to: string | null; tone: Notice["tone"]; unread: boolean; at: string }
+interface ApiAudit { id: number; time: string; actor: string; action: string; target: string; status: AuditEntry["status"] }
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const hms = (iso: string) => new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [lang, setLangS] = useState<Lang>(() => load<Lang>("bs-lang", "fr"));
   const [team, setTeam] = useState<Member[]>(() => load("bs-team", TEAM));
   const [meId, setMeId] = useState<string>(() => load("bs-me", "M4"));
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [notices, setNotices] = useState<Notice[]>(SEED_NOTICES);
-  const [audit, setAudit] = useState<AuditEntry[]>(SEED_AUDIT);
+  const [notices, setNotices] = useState<Notice[]>(DEMO ? SEED_NOTICES : []);
+  const [audit, setAudit] = useState<AuditEntry[]>(DEMO ? SEED_AUDIT : []);
   const [decisions, setDecisions] = useState<Record<string, Decision>>({ T12: "fraude" });
 
   useEffect(() => { document.documentElement.lang = lang; save("bs-lang", lang); }, [lang]);
@@ -74,11 +87,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((all) => [...all.slice(-3), { ...x, id }]);
     window.setTimeout(() => dismiss(id), 4200);
   }, [dismiss]);
-  const notify = useCallback((n: Omit<Notice, "id" | "when" | "unread">) => setNotices((all) => [{ ...n, id: ++seq, when: now().slice(0, 5), unread: true }, ...all].slice(0, 20)), []);
-  const readAll = useCallback(() => setNotices((all) => all.map((n) => (!n.roles || !user || n.roles.includes(user.role) ? { ...n, unread: false } : n))), [user]);
-  const readOne = useCallback((id: number) => setNotices((all) => all.map((n) => (n.id === id ? { ...n, unread: false } : n))), []);
-  const log = useCallback((e: Omit<AuditEntry, "id" | "time" | "actor"> & { actor?: string }) =>
-    setAudit((a) => [{ ...e, actor: e.actor ?? me.name, id: ++seq, time: now() }, ...a]), [me.name]);
+  // API mode: notifications and audit log come from PostgreSQL, refreshed every 15 seconds.
+  const pullNotices = useCallback(() => {
+    if (DEMO || !user) return;
+    api<ApiNotice[]>("GET", "/notifications").then((rows) => setNotices(rows.map((n) => ({ id: n.id, title: n.title, body: n.body, to: n.to ?? undefined, tone: n.tone, unread: n.unread, when: hhmm(n.at) })))).catch(() => undefined);
+  }, [user]);
+  const pullAudit = useCallback(() => {
+    if (DEMO || !user) return;
+    api<ApiAudit[]>("GET", "/journal").then((rows) => setAudit(rows.map((j) => ({ ...j, time: hms(j.time) })))).catch(() => undefined);
+  }, [user]);
+  useEffect(() => {
+    if (DEMO) return;
+    if (!user) { setNotices([]); setAudit([]); return; }
+    pullNotices(); pullAudit();
+    const id = window.setInterval(() => { pullNotices(); pullAudit(); }, 15_000);
+    return () => window.clearInterval(id);
+  }, [user, pullNotices, pullAudit]);
+
+  const notify = useCallback((n: Omit<Notice, "id" | "when" | "unread">) => {
+    if (!DEMO) {
+      if (!user) return;
+      api("POST", "/notifications", { title: n.title, body: n.body, to: n.to, tone: n.tone, roles: n.roles }).then(pullNotices).catch(() => undefined);
+      return;
+    }
+    setNotices((all) => [{ ...n, id: ++seq, when: now().slice(0, 5), unread: true }, ...all].slice(0, 20));
+  }, [user, pullNotices]);
+  const readAll = useCallback(() => {
+    if (!DEMO) api("POST", "/notifications/lues").then(pullNotices).catch(() => undefined);
+    setNotices((all) => all.map((n) => (!n.roles || !user || n.roles.includes(user.role) ? { ...n, unread: false } : n)));
+  }, [user, pullNotices]);
+  const readOne = useCallback((id: number) => {
+    if (!DEMO) api("POST", `/notifications/${id}/lue`).catch(() => undefined);
+    setNotices((all) => all.map((n) => (n.id === id ? { ...n, unread: false } : n)));
+  }, []);
+  const log = useCallback((e: Omit<AuditEntry, "id" | "time" | "actor"> & { actor?: string }) => {
+    setAudit((a) => [{ ...e, actor: e.actor ?? me.name, id: ++seq, time: now() }, ...a]);
+    if (!DEMO && user) api("POST", "/journal", { action: e.action, target: e.target, status: e.status, actor: e.actor }).then(pullAudit).catch(() => undefined);
+  }, [me.name, user, pullAudit]);
+  local = { log, notify };
+  // Errors from the API (refused action, invalid field, database down) show up as a toast.
+  useEffect(() => {
+    const on = (e: Event) => toast({ tone: "error", title: errorText((e as CustomEvent).detail, lang) });
+    window.addEventListener("bs-api-error", on);
+    return () => window.removeEventListener("bs-api-error", on);
+  }, [toast, lang]);
   const decide = useCallback((alertId: string, d: Decision) => setDecisions((m) => ({ ...m, [alertId]: d })), []);
   const renameMe = useCallback((name: string) => {
     if (user) { updateProfile({ name: name || user.name }); return; }

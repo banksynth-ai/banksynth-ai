@@ -52,3 +52,7 @@ benchmark_llm_log_precedent.txt
 /banksynth.db
 experiments/factice/
 /banksynth_M3.zip
+
+# Console compilee en mode API (lancer_app.bat la construit si absente)
+# frontend/dist-api/ est versionnee pour lancer sans Node.js
+.venv-win/

@@ -1,4 +1,5 @@
 // Public home page. Dark, cinematic banking look with real photography (Unsplash licence, see assets/img/CREDITS.md).
+import type { MouseEvent as ReactMouseEvent } from "react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -54,8 +55,21 @@ export default function Landing() {
     { k: t("Cascade vérifiée", "Verified cascade"), v: 83.3, hi: true },
   ];
 
+  // The console uses hash routing (#/connexion), so "#produit" would be read as a route and send
+  // visitors to the sign-in page. In-page links are intercepted here and scroll to their section.
+  const scrollTo = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const a = (e.target as HTMLElement).closest("a");
+    const href = a?.getAttribute("href");
+    if (!href || !href.startsWith("#") || href.startsWith("#/")) return;
+    e.preventDefault();
+    const target = document.getElementById(href.slice(1));
+    if (!target) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: href === "#top" ? 0 : target.getBoundingClientRect().top + window.scrollY - 84, behavior: reduce ? "auto" : "smooth" });
+  };
+
   return (
-    <div className="hp">
+    <div className="hp" onClick={scrollTo}>
       {/* ---------------- navigation ---------------- */}
       <header className={`hp-nav ${scrolled ? "on" : ""}`}>
         <div className="hp-wrap hp-nav-in">

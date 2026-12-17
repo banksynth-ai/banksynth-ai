@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Languages, Lock, Mail, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { DEMO_ACCOUNTS, getPolicy, passwordChecks, ROLES, useAuth } from "../auth";
 import type { Role } from "../auth";
-import { useApp } from "../state";
+import { useApp, logLocal, notifyLocal } from "../state";
 import "../landing.css";
 import imgAnalyst from "../assets/img/analyst.webp";
 
@@ -60,8 +60,8 @@ function PasswordInput({ value, onChange, label, autoComplete, error }: { value:
 }
 
 export function Login() {
-  const { t, lang, log, notify } = useApp();
-  const { login, user, expired } = useAuth();
+  const { t, lang, log } = useApp();
+  const { login, user, expired, mode } = useAuth();
   const go = useNavigate();
   const loc = useLocation();
   const next = new URLSearchParams(loc.search).get("next") || "/dashboard";
@@ -81,9 +81,12 @@ export function Login() {
       log({ actor: r.user.name, action: t("connexion", "sign-in"), target: ROLES[r.user.role][lang], status: "info" });
       return;
     }
-    if (r.reason === "locked") {
-      setErr(t(`Compte verrouillé après ${getPolicy().maxFailed} essais. Un administrateur doit le débloquer.`, `Account locked after ${getPolicy().maxFailed} attempts. An administrator must unlock it.`));
-      notify({ title: t("Compte verrouillé", "Account locked"), body: email, en: { title: "Account locked", body: email }, to: "/admin", tone: "error", roles: ["admin"] });
+    if (r.reason === "offline") setErr(t("Le serveur ne répond pas. Lancez l'API (lancer_app.bat) puis réessayez.", "The server does not answer. Start the API and try again."));
+    else if (r.reason === "locked") {
+      setErr(mode === "api"
+        ? t(`Compte verrouillé après ${getPolicy().maxFailed} essais. Un email vous a été envoyé : réinitialisez votre mot de passe pour le débloquer.`, `Account locked after ${getPolicy().maxFailed} attempts. An email was sent: reset your password to unlock it.`)
+        : t(`Compte verrouillé après ${getPolicy().maxFailed} essais. Un administrateur doit le débloquer.`, `Account locked after ${getPolicy().maxFailed} attempts. An administrator must unlock it.`));
+      notifyLocal({ title: t("Compte verrouillé", "Account locked"), body: email, en: { title: "Account locked", body: email }, to: "/admin", tone: "error", roles: ["admin"] });
     } else if (r.reason === "disabled") setErr(t("Ce compte est désactivé. Contactez l'administrateur.", "This account is disabled. Contact the administrator."));
     else if (r.reason === "bad_password") setErr(t(`Email ou mot de passe incorrect. ${r.left} essai(s) avant verrouillage.`, `Wrong email or password. ${r.left} attempt(s) left before lock-out.`));
     else setErr(t("Email ou mot de passe incorrect.", "Wrong email or password."));
@@ -118,7 +121,7 @@ export function Login() {
         </div>
         <p className="t-xs muted" style={{ marginTop: 12 }}>
           {t("Mots de passe de démo : ", "Demo passwords: ")}<code>Analyste#2026</code>, <code>Superviseur#2026</code>, <code>Auditeur#2026</code>, <code>Admin#2026</code>
-          {" · "}<button type="button" className="auth-reset" onClick={() => { try { ["bs-users", "bs-reset-requests", "bs-logins"].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ } window.location.reload(); }}>{t("Réinitialiser la démo", "Reset the demo")}</button>
+          {mode === "demo" && <>{" · "}<button type="button" className="auth-reset" onClick={() => { try { ["bs-users", "bs-reset-requests", "bs-logins"].forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ } window.location.reload(); }}>{t("Réinitialiser la démo", "Reset the demo")}</button></>}
         </p>
       </motion.div>
     </Shell>
@@ -126,15 +129,19 @@ export function Login() {
 }
 
 export function ForgotPassword() {
-  const { t, notify } = useApp();
-  const { requestReset } = useAuth();
+  const { t } = useApp();
+  const { requestReset, mode } = useAuth();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
-  const submit = (e: FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const api = mode === "api";
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    requestReset(email);
-    notify({ title: t("Demande de réinitialisation", "Password reset request"), body: email, en: { title: "Password reset request", body: email }, to: "/admin?tab=demandes", tone: "warning", roles: ["admin"] });
-    setSent(true);
+    setBusy(true); setErr(false);
+    try { await requestReset(email); setSent(true); } catch { setErr(true); }
+    setBusy(false);
+    notifyLocal({ title: t("Demande de réinitialisation", "Password reset request"), body: email, en: { title: "Password reset request", body: email }, to: "/admin?tab=demandes", tone: "warning", roles: ["admin"] });
   };
   return (
     <Shell>
@@ -144,24 +151,89 @@ export function ForgotPassword() {
           <motion.div key="form" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <span className="ficon brand lg" style={{ marginBottom: 20 }}><KeyRound size={24} /></span>
             <h1 className="auth-title">{t("Mot de passe oublié", "Forgot your password")}</h1>
-            <p className="muted">{t("Dans un outil interne, on ne reçoit pas de lien par mail : la demande part à l'administrateur, qui vous donne un mot de passe temporaire à changer dès la connexion.", "In an internal tool there is no email link: the request goes to the administrator, who gives you a temporary password to change at sign-in.")}</p>
+            <p className="muted">{api
+              ? t("Saisissez votre email professionnel. Vous recevrez un lien pour choisir un nouveau mot de passe. Le lien est valable 30 minutes et ne marche qu'une fois.", "Enter your work email. You will receive a link to choose a new password. The link is valid for 30 minutes and works once.")
+              : t("Version de démonstration sans serveur : la demande part à l'administrateur, qui vous donne un mot de passe temporaire.", "Serverless demo: the request goes to the administrator, who gives you a temporary password.")}</p>
             <form onSubmit={submit} className="auth-fields">
               <Field icon={Mail} label={t("Email professionnel", "Work email")}>
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus placeholder="prenom.nom@banque.fr" />
               </Field>
-              <button className="btn primary auth-submit" disabled={!email}>{t("Envoyer la demande", "Send the request")}<ArrowRight size={18} /></button>
+              {err && <div className="auth-alert error" role="alert"><X size={18} />{t("Le serveur ne répond pas. Réessayez dans un instant.", "The server does not answer. Try again in a moment.")}</div>}
+              <button className="btn primary auth-submit" disabled={!email || busy}>{busy ? t("Envoi…", "Sending…") : api ? t("Recevoir le lien", "Send me the link") : t("Envoyer la demande", "Send the request")}<ArrowRight size={18} /></button>
             </form>
           </motion.div>
         ) : (
           <motion.div key="sent" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}>
-            <span className="ficon success lg" style={{ marginBottom: 20 }}><Check size={24} /></span>
-            <h1 className="auth-title">{t("Demande envoyée", "Request sent")}</h1>
-            <p className="muted">{t("Si un compte existe pour cette adresse, l'administrateur a reçu la demande. Il vous communiquera un mot de passe temporaire par un canal interne.", "If an account exists for this address, the administrator has received the request. They will give you a temporary password through an internal channel.")}</p>
-            <p className="t-sm muted" style={{ marginTop: 12 }}>{t("Démo : connectez-vous avec le compte Admin, menu Administration → Demandes.", "Demo: sign in with the Admin account, Administration → Requests.")}</p>
+            <span className="ficon success lg" style={{ marginBottom: 20 }}><Mail size={24} /></span>
+            <h1 className="auth-title">{api ? t("Vérifiez votre boîte mail", "Check your inbox") : t("Demande envoyée", "Request sent")}</h1>
+            <p className="muted">{api
+              ? t(`Si un compte existe pour ${email}, un email vient de partir avec un lien de réinitialisation. Pensez à regarder dans les courriers indésirables.`, `If an account exists for ${email}, an email with a reset link is on its way. Check your spam folder too.`)
+              : t("Si un compte existe pour cette adresse, l'administrateur a reçu la demande.", "If an account exists for this address, the administrator has received the request.")}</p>
             <Link to="/connexion" className="btn auth-submit" style={{ marginTop: 24, textDecoration: "none" }}>{t("Retour à la connexion", "Back to sign-in")}</Link>
           </motion.div>
         )}
       </AnimatePresence>
+    </Shell>
+  );
+}
+
+/** Page opened from the email link: /#/nouveau-mot-de-passe?token=… (reset or first-time invitation). */
+export function ResetWithLink({ token }: { token: string }) {
+  const { t } = useApp();
+  const { checkResetLink, resetWithLink } = useAuth();
+  const go = useNavigate();
+  const [info, setInfo] = useState<{ email: string; name: string; type: "reinit" | "invitation" } | null | undefined>(undefined);
+  const [nw, setNw] = useState("");
+  const [conf, setConf] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { checkResetLink(token).then(setInfo); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const strong = passwordChecks(nw).every((c) => c.ok);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (nw !== conf) return setErr(t("Les deux mots de passe ne correspondent pas.", "The two passwords do not match."));
+    setBusy(true);
+    const r = await resetWithLink(token, nw);
+    setBusy(false);
+    if (r.ok) return setDone(true);
+    setErr(r.reason === "weak" ? t(`Mot de passe refusé : ${(r.errors ?? []).join(", ")}.`, "Password refused by the policy.")
+      : r.reason === "invalid_link" ? t("Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.", "This link has expired or was already used. Ask for a new one.")
+      : t("Le serveur ne répond pas.", "The server does not answer."));
+  };
+  return (
+    <Shell>
+      <Link to="/connexion" className="auth-back"><ArrowLeft size={16} />{t("Retour à la connexion", "Back to sign-in")}</Link>
+      {info === undefined ? <p className="muted">{t("Vérification du lien…", "Checking the link…")}</p>
+        : info === null ? (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <span className="ficon error lg" style={{ marginBottom: 20 }}><TriangleAlert size={24} /></span>
+            <h1 className="auth-title">{t("Lien expiré ou déjà utilisé", "Link expired or already used")}</h1>
+            <p className="muted">{t("Pour votre sécurité, un lien ne marche qu'une fois et pendant 30 minutes.", "For your safety, a link works once and for 30 minutes.")}</p>
+            <Link to="/mot-de-passe-oublie" className="btn primary auth-submit" style={{ marginTop: 24, textDecoration: "none" }}>{t("Demander un nouveau lien", "Ask for a new link")}</Link>
+          </motion.div>
+        ) : done ? (
+          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }}>
+            <span className="ficon success lg" style={{ marginBottom: 20 }}><Check size={24} /></span>
+            <h1 className="auth-title">{t("Mot de passe enregistré", "Password saved")}</h1>
+            <p className="muted">{t(`Vous pouvez vous connecter avec ${info.email}. Un email de confirmation vous a été envoyé.`, `You can sign in with ${info.email}. A confirmation email was sent.`)}</p>
+            <button className="btn primary auth-submit" style={{ marginTop: 24 }} onClick={() => go("/connexion", { replace: true })}>{t("Se connecter", "Sign in")}<ArrowRight size={18} /></button>
+          </motion.div>
+        ) : (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <span className="ficon brand lg" style={{ marginBottom: 20 }}><KeyRound size={24} /></span>
+            <h1 className="auth-title">{info.type === "invitation" ? t(`Bienvenue ${info.name}`, `Welcome ${info.name}`) : t("Nouveau mot de passe", "New password")}</h1>
+            <p className="muted">{info.type === "invitation" ? t(`Choisissez le mot de passe de votre compte ${info.email}.`, `Choose the password of your account ${info.email}.`) : t(`Compte ${info.email}. Choisissez un mot de passe que vous n'avez jamais utilisé ici.`, `Account ${info.email}. Choose a password you never used here.`)}</p>
+            <form onSubmit={submit} className="auth-fields">
+              <input type="email" value={info.email} autoComplete="username" readOnly hidden />
+              <PasswordInput label={t("Nouveau mot de passe", "New password")} value={nw} onChange={setNw} autoComplete="new-password" />
+              <PasswordChecklist pw={nw} />
+              <PasswordInput label={t("Confirmer", "Confirm")} value={conf} onChange={setConf} autoComplete="new-password" error={!!conf && conf !== nw} />
+              {err && <div className="auth-alert error" role="alert"><X size={18} />{err}</div>}
+              <button className="btn primary auth-submit" disabled={!strong || !conf || busy}>{busy ? t("Enregistrement…", "Saving…") : t("Enregistrer le mot de passe", "Save the password")}<ArrowRight size={18} /></button>
+            </form>
+          </motion.div>
+        )}
     </Shell>
   );
 }
@@ -176,7 +248,7 @@ export function PasswordChecklist({ pw }: { pw: string }) {
 }
 
 export function ChangePassword() {
-  const { t, log, toast } = useApp();
+  const { t, toast } = useApp();
   const { user, changePassword, logout } = useAuth();
   const go = useNavigate();
   const [cur, setCur] = useState("");
@@ -190,7 +262,7 @@ export function ChangePassword() {
     if (nw !== conf) return setErr(t("Les deux mots de passe ne correspondent pas.", "The two passwords do not match."));
     if (nw === cur) return setErr(t("Le nouveau mot de passe doit être différent.", "The new password must be different."));
     if (!(await changePassword(cur, nw))) return setErr(t("Mot de passe actuel incorrect.", "Current password is wrong."));
-    log({ action: t("mot de passe changé", "password changed"), target: user.email, status: "ok" });
+    logLocal({ action: t("mot de passe changé", "password changed"), target: user.email, status: "ok" });
     toast({ tone: "success", title: t("Mot de passe mis à jour", "Password updated") });
     go("/dashboard", { replace: true });
   };

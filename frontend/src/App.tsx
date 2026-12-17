@@ -4,7 +4,7 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "reac
 import { ROLES, useAuth } from "./auth";
 import type { Page as PageKey } from "./auth";
 import Landing from "./pages/Landing";
-import { ChangePassword, ForgotPassword, Login } from "./pages/Auth";
+import { ChangePassword, ForgotPassword, Login, ResetWithLink } from "./pages/Auth";
 import Admin from "./pages/Admin";
 import Profile from "./pages/Profile";
 import Complaints from "./pages/Complaints";
@@ -70,10 +70,16 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/connexion" element={<Login />} />
       <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
-      <Route path="/nouveau-mot-de-passe" element={<RequireAuth allowTemp><ChangePassword /></RequireAuth>} />
+      <Route path="/nouveau-mot-de-passe" element={<NewPassword />} />
       <Route path="*" element={<RequireAuth><Console /></RequireAuth>} />
     </Routes>
   );
+}
+
+/** The email link carries ?token=… ; without it, this is the forced change after a temporary password. */
+function NewPassword() {
+  const token = new URLSearchParams(useLocation().search).get("token");
+  return token ? <ResetWithLink token={token} /> : <RequireAuth allowTemp><ChangePassword /></RequireAuth>;
 }
 
 function RequireAuth({ children, allowTemp }: { children: ReactNode; allowTemp?: boolean }) {

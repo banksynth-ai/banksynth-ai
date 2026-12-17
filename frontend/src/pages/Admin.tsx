@@ -3,13 +3,13 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy, History, KeyRound, Lock, LockOpen, Pencil, Search, ShieldCheck, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { Check, Copy, History, KeyRound, Lock, LockOpen, Mail, Pencil, Search, ShieldCheck, Trash2, TriangleAlert, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { ACTIONS, DEFAULT_POLICY, getPolicy, PAGES, ROLES, savePolicy, useAuth } from "../auth";
 import type { Policy } from "../auth";
 import type { Action, Page as PageKey, Role, User } from "../auth";
 import { Avatar, Badge, ButtonGroup, Card, CountUp, Empty, FeaturedIcon, Page, PageHead } from "../components/ui";
 import type { Tone } from "../components/ui";
-import { useApp } from "../state";
+import { useApp, logLocal } from "../state";
 
 const STATUS: Record<User["status"], { fr: string; en: string; tone: Tone }> = {
   active: { fr: "Actif", en: "Active", tone: "success" },
@@ -18,36 +18,44 @@ const STATUS: Record<User["status"], { fr: string; en: string; tone: Tone }> = {
 };
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 
-function TempPasswordModal({ who, pw, onClose }: { who: string; pw: string; onClose: () => void }) {
+/** Result of a reset or of a new account. Demo: temporary password. API: email sent, or the link when SMTP is off. */
+function TempPasswordModal({ who, email, pw, invite, onClose }: { who: string; email: string; pw: string; invite?: boolean; onClose: () => void }) {
   const { t } = useApp();
+  const { mode } = useAuth();
   const [copied, setCopied] = useState(false);
+  const sent = mode === "api" && !pw;
+  const link = mode === "api" && pw.startsWith("http");
   return (
     <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.div className="palette modal" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} role="dialog" aria-modal="true">
-        <FeaturedIcon icon={KeyRound} tone="success" size="lg" />
-        <h2 style={{ margin: "16px 0 4px" }}>{t("Mot de passe temporaire", "Temporary password")}</h2>
-        <p className="muted t-sm">{t(`Transmettez-le à ${who} par un canal interne. Il devra le changer à la prochaine connexion. Il ne sera plus affiché.`, `Give it to ${who} through an internal channel. They must change it at next sign-in. It will not be shown again.`)}</p>
-        <div className="temp-pw"><code>{pw}</code>
+        <FeaturedIcon icon={sent ? Mail : KeyRound} tone={link ? "warning" : "success"} size="lg" />
+        <h2 style={{ margin: "16px 0 4px" }}>{sent ? t("Email envoyé", "Email sent") : link ? t("SMTP non configuré : lien à transmettre", "SMTP not set up: link to pass on") : t("Mot de passe temporaire", "Temporary password")}</h2>
+        <p className="muted t-sm">{sent
+          ? (invite ? t(`${who} a reçu une invitation à ${email}. Le lien pour choisir son mot de passe est valable 48 heures.`, `${who} received an invitation at ${email}. The link to choose a password is valid for 48 hours.`)
+            : t(`${who} a reçu un lien de réinitialisation à ${email}, valable 30 minutes. Aucun mot de passe ne circule en clair.`, `${who} received a reset link at ${email}, valid for 30 minutes. No password travels in clear.`))
+          : link ? t(`L'email n'est pas parti car le serveur d'envoi n'est pas réglé (fichier .env). Transmettez ce lien à ${who} par un canal interne.`, `The email was not sent because SMTP is not set up (.env file). Give this link to ${who} through an internal channel.`)
+          : t(`Transmettez-le à ${who} par un canal interne. Il devra le changer à la prochaine connexion. Il ne sera plus affiché.`, `Give it to ${who} through an internal channel. They must change it at next sign-in. It will not be shown again.`)}</p>
+        {!sent && <div className="temp-pw"><code style={link ? { fontSize: 12, wordBreak: "break-all" } : undefined}>{pw}</code>
           <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(pw).catch(() => undefined); setCopied(true); }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t("Copié", "Copied") : t("Copier", "Copy")}</button>
-        </div>
+        </div>}
         <button className="btn primary" style={{ width: "100%", marginTop: 16 }} onClick={onClose}>{t("Terminé", "Done")}</button>
       </motion.div>
     </motion.div>
   );
 }
 
-function AddUserModal({ onClose, onDone }: { onClose: () => void; onDone: (name: string, pw: string) => void }) {
+function AddUserModal({ onClose, onDone }: { onClose: () => void; onDone: (name: string, email: string, pw: string) => void }) {
   const { t, lang } = useApp();
-  const { addUser, users } = useAuth();
+  const { addUser, users, mode } = useAuth();
   const [f, setF] = useState({ name: "", email: "", role: "analyst" as Role, team: "Anti-fraude · ouverture de compte" });
   const dup = users.some((u) => u.email === f.email.trim().toLowerCase());
   const ok = f.name.trim().length > 1 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email) && !dup;
   return (
     <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.form className="palette modal" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-        onSubmit={async (e) => { e.preventDefault(); if (!ok) return; const pw = await addUser({ ...f, name: f.name.trim() }); onDone(f.name.trim(), pw); }}>
+        onSubmit={async (e) => { e.preventDefault(); if (!ok) return; try { const pw = await addUser({ ...f, name: f.name.trim() }); onDone(f.name.trim(), f.email.trim().toLowerCase(), pw); } catch { /* toast shown by the API layer */ } }}>
         <div className="row" style={{ justifyContent: "space-between" }}><h2>{t("Nouvel utilisateur", "New user")}</h2><button type="button" className="btn ghost icon sm" onClick={onClose} aria-label={t("Fermer", "Close")}><X size={18} /></button></div>
-        <p className="muted t-sm" style={{ marginBottom: 16 }}>{t("Le compte reçoit un mot de passe temporaire à changer dès la première connexion.", "The account gets a temporary password to change at first sign-in.")}</p>
+        <p className="muted t-sm" style={{ marginBottom: 16 }}>{mode === "api" ? t("La personne reçoit un email d'invitation avec un lien pour choisir son mot de passe (48 h). Personne d'autre ne le connaît, pas même l'administrateur.", "The person gets an invitation email with a link to choose a password (48 h). Nobody else knows it, not even the administrator.") : t("Le compte reçoit un mot de passe temporaire à changer dès la première connexion.", "The account gets a temporary password to change at first sign-in.")}</p>
         <div className="form-grid">
           <label><span className="auth-label">{t("Nom complet", "Full name")}</span><span className="input"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required autoFocus /></span></label>
           <label><span className="auth-label">Email</span><span className={`input ${dup ? "invalid" : ""}`}><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></span>{dup && <small className="field-error">{t("Adresse déjà utilisée", "Address already used")}</small>}</label>
@@ -62,7 +70,7 @@ function AddUserModal({ onClose, onDone }: { onClose: () => void; onDone: (name:
 }
 
 function EditUserModal({ u, onClose }: { u: User; onClose: () => void }) {
-  const { t, lang, log, toast } = useApp();
+  const { t, lang, toast } = useApp();
   const { updateUser, users, user: me } = useAuth();
   const [f, setF] = useState({ name: u.name, email: u.email, team: u.team, role: u.role, phone: u.phone ?? "" });
   const dup = users.some((x) => x.id !== u.id && x.email === f.email.trim().toLowerCase());
@@ -70,7 +78,7 @@ function EditUserModal({ u, onClose }: { u: User; onClose: () => void }) {
   return (
     <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.form className="palette modal" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-        onSubmit={(e) => { e.preventDefault(); if (!ok) return; updateUser(u.id, { ...f, name: f.name.trim(), team: f.team.trim(), phone: f.phone.trim() }); log({ action: t("utilisateur modifié", "user updated"), target: f.email, status: "ok" }); toast({ tone: "success", title: t("Utilisateur mis à jour", "User updated"), body: f.name }); onClose(); }}>
+        onSubmit={(e) => { e.preventDefault(); if (!ok) return; updateUser(u.id, { ...f, name: f.name.trim(), team: f.team.trim(), phone: f.phone.trim() }); logLocal({ action: t("utilisateur modifié", "user updated"), target: f.email, status: "ok" }); toast({ tone: "success", title: t("Utilisateur mis à jour", "User updated"), body: f.name }); onClose(); }}>
         <div className="row" style={{ justifyContent: "space-between" }}><h2>{t("Modifier l'utilisateur", "Edit user")}</h2><button type="button" className="btn ghost icon sm" onClick={onClose} aria-label={t("Fermer", "Close")}><X size={18} /></button></div>
         <div className="form-grid" style={{ marginTop: 16 }}>
           <label><span className="auth-label">{t("Nom complet", "Full name")}</span><span className="input"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></span></label>
@@ -104,27 +112,29 @@ export function ConfirmModal({ title, text, confirm, onConfirm, onClose }: { tit
 }
 
 export default function Admin() {
-  const { t, lang, log, toast } = useApp();
-  const { users, requests, history, user: me, resetPassword, setStatus, setRole, deleteUser } = useAuth();
+  const { t, lang, toast } = useApp();
+  const { users, requests, history, user: me, resetPassword, setStatus, setRole, deleteUser, mode } = useAuth();
   const [editing, setEditing] = useState<User | null>(null);
   const [deleting, setDeleting] = useState<User | null>(null);
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as "users" | "demandes" | "connexions" | "droits" | "securite") || "users";
+  const tab = (params.get("tab") as "users" | "demandes" | "connexions" | "emails" | "droits" | "securite") || "users";
   const [q, setQ] = useState("");
-  const [temp, setTemp] = useState<{ who: string; pw: string } | null>(null);
+  const [temp, setTemp] = useState<{ who: string; email: string; pw: string; invite?: boolean } | null>(null);
   const [adding, setAdding] = useState(false);
   const pending = requests.filter((r) => r.status === "pending");
   const rows = useMemo(() => users.filter((u) => !q || `${u.name} ${u.email} ${ROLES[u.role][lang]} ${u.team}`.toLowerCase().includes(q.toLowerCase())), [users, q, lang]);
   const since24h = history.filter((h) => Date.now() - new Date(h.at).getTime() < 86_400_000);
 
   const doReset = async (u: User) => {
-    const pw = await resetPassword(u.id);
-    log({ action: t("mot de passe réinitialisé", "password reset"), target: u.email, status: "ok" });
-    setTemp({ who: u.name, pw });
+    try {
+      const pw = await resetPassword(u.id);
+      logLocal({ action: t("mot de passe réinitialisé", "password reset"), target: u.email, status: "ok" });
+      setTemp({ who: u.name, email: u.email, pw });
+    } catch { /* toast shown by the API layer */ }
   };
   const doStatus = (u: User, s: User["status"]) => {
     setStatus(u.id, s);
-    log({ action: s === "active" ? t("compte réactivé", "account re-enabled") : s === "disabled" ? t("compte désactivé", "account disabled") : t("compte verrouillé", "account locked"), target: u.email, status: "ok" });
+    logLocal({ action: s === "active" ? t("compte réactivé", "account re-enabled") : s === "disabled" ? t("compte désactivé", "account disabled") : t("compte verrouillé", "account locked"), target: u.email, status: "ok" });
     toast({ tone: s === "active" ? "success" : "warning", title: `${u.name} : ${STATUS[s][lang].toLowerCase()}` });
   };
 
@@ -150,6 +160,7 @@ export default function Admin() {
             { value: "users", label: t("Utilisateurs", "Users") },
             { value: "demandes", label: `${t("Demandes", "Requests")}${pending.length ? ` (${pending.length})` : ""}` },
             { value: "connexions", label: t("Connexions", "Sign-ins") },
+            ...(mode === "api" ? [{ value: "emails" as const, label: t("Emails envoyés", "Sent emails") }] : []),
             { value: "droits", label: t("Matrice des droits", "Permission matrix") },
             { value: "securite", label: t("Sécurité", "Security") },
           ]} />
@@ -164,7 +175,7 @@ export default function Admin() {
                 <td><div className="cell-id"><Avatar name={u.name} size="sm" tone="brand" src={u.photo} /><div><b>{u.name}</b>{u.id === me?.id && <Badge tone="brand">{t("vous", "you")}</Badge>}<div className="t-xs muted">{u.email} · {u.team}</div></div></div></td>
                 <td>
                   <select className="select sm" value={u.role} disabled={u.id === me?.id} aria-label={t("Rôle", "Role")}
-                    onChange={(e) => { setRole(u.id, e.target.value as Role); log({ action: t(`rôle changé en ${ROLES[e.target.value as Role].fr}`, `role changed to ${ROLES[e.target.value as Role].en}`), target: u.email, status: "ok" }); }}>
+                    onChange={(e) => { setRole(u.id, e.target.value as Role); logLocal({ action: t(`rôle changé en ${ROLES[e.target.value as Role].fr}`, `role changed to ${ROLES[e.target.value as Role].en}`), target: u.email, status: "ok" }); }}>
                     {(Object.keys(ROLES) as Role[]).map((r) => <option key={r} value={r}>{ROLES[r][lang]}</option>)}
                   </select>
                 </td>
@@ -210,16 +221,53 @@ export default function Admin() {
             ))}</tbody>
           </table></div>)}
 
+        {tab === "emails" && <Outbox />}
         {tab === "droits" && <PermissionMatrix />}
         {tab === "securite" && <SecurityPolicy />}
       </Card>
 
       <AnimatePresence>{editing && <EditUserModal u={editing} onClose={() => setEditing(null)} />}</AnimatePresence>
       <AnimatePresence>{deleting && <ConfirmModal title={t(`Supprimer ${deleting.name} ?`, `Delete ${deleting.name}?`)} text={t("Le compte et ses accès sont supprimés définitivement. Ses actions passées restent dans le journal d'audit. Pour suspendre seulement l'accès, préférez « Désactiver ».", "The account and its access are removed for good. Past actions stay in the audit log. To only suspend access, use “Disable”.")} confirm={t("Supprimer le compte", "Delete the account")}
-        onConfirm={() => { deleteUser(deleting.id); log({ action: t("compte supprimé", "account deleted"), target: deleting.email, status: "ok" }); toast({ tone: "success", title: t("Compte supprimé", "Account deleted"), body: deleting.name }); }} onClose={() => setDeleting(null)} />}</AnimatePresence>
-      <AnimatePresence>{temp && <TempPasswordModal who={temp.who} pw={temp.pw} onClose={() => setTemp(null)} />}</AnimatePresence>
-      <AnimatePresence>{adding && <AddUserModal onClose={() => setAdding(false)} onDone={(name, pw) => { setAdding(false); setTemp({ who: name, pw }); log({ action: t("compte créé", "account created"), target: name, status: "ok" }); }} />}</AnimatePresence>
+        onConfirm={() => { deleteUser(deleting.id); logLocal({ action: t("compte supprimé", "account deleted"), target: deleting.email, status: "ok" }); toast({ tone: "success", title: t("Compte supprimé", "Account deleted"), body: deleting.name }); }} onClose={() => setDeleting(null)} />}</AnimatePresence>
+      <AnimatePresence>{temp && <TempPasswordModal who={temp.who} email={temp.email} pw={temp.pw} invite={temp.invite} onClose={() => setTemp(null)} />}</AnimatePresence>
+      <AnimatePresence>{adding && <AddUserModal onClose={() => setAdding(false)} onDone={(name, email, pw) => { setAdding(false); setTemp({ who: name, email, pw, invite: true }); logLocal({ action: t("compte créé", "account created"), target: name, status: "ok" }); }} />}</AnimatePresence>
     </Page>
+  );
+}
+
+const MAIL_TYPE: Record<string, [string, string]> = {
+  reinitialisation: ["Lien de réinitialisation", "Reset link"], invitation: ["Invitation", "Invitation"], confirmation: ["Mot de passe modifié", "Password changed"],
+  verrouillage: ["Compte verrouillé", "Account locked"], alerte_admin: ["Alerte administrateur", "Admin alert"], role: ["Changement de rôle", "Role change"],
+  reclamation: ["Nouvelle réclamation", "New complaint"], attribution: ["Réclamation attribuée", "Complaint assigned"], reclamation_close: ["Réclamation close", "Complaint closed"],
+  escalade: ["Escalade à valider", "Escalation to sign off"], escalade_decision: ["Décision d'escalade", "Escalation decision"], annonce: ["Annonce", "Announcement"],
+};
+
+/** Every email sent by the platform, with its delivery status (the content is never stored). */
+function Outbox() {
+  const { t, lang } = useApp();
+  const { emails, smtp } = useAuth();
+  const ST: Record<string, [string, string, Tone]> = { envoye: ["Envoyé", "Sent", "success"], echec: ["Échec", "Failed", "error"], non_configure: ["Non envoyé (SMTP absent)", "Not sent (no SMTP)", "warning"], en_attente: ["En cours", "Sending", "blue"] };
+  return (
+    <div>
+      <div className={`auth-alert ${smtp?.configured ? "success" : "warning"}`} style={{ margin: "0 0 16px" }}>
+        {smtp?.configured ? <Check size={18} /> : <TriangleAlert size={18} />}
+        {smtp?.configured
+          ? t(`Serveur d'envoi branché : ${smtp.host}. Les emails partent vraiment.`, `Mail server connected: ${smtp.host}. Emails really go out.`)
+          : t("Aucun serveur d'envoi réglé : les emails sont tracés ici mais ne partent pas. Remplissez BANKSYNTH_SMTP_* dans le fichier .env (voir README).", "No mail server set: emails are logged here but not sent. Fill BANKSYNTH_SMTP_* in the .env file (see README).")}
+      </div>
+      {emails.length === 0 ? <Empty icon={Mail} title={t("Aucun email", "No email")} text={t("Les emails envoyés par la plateforme s'afficheront ici.", "Emails sent by the platform will show here.")} /> : (
+        <div className="table-wrap"><table>
+          <thead><tr><th>{t("Date", "Date")}</th><th>{t("Destinataire", "Recipient")}</th><th>{t("Objet", "Subject")}</th><th>{t("Statut", "Status")}</th></tr></thead>
+          <tbody>{emails.map((m) => (
+            <tr key={m.id}>
+              <td className="num">{fmt(m.at)}</td><td>{m.to}</td>
+              <td><b>{m.subject}</b><div className="t-xs muted">{(MAIL_TYPE[m.type] ?? [m.type, m.type])[lang === "fr" ? 0 : 1]}</div></td>
+              <td><Badge tone={(ST[m.status] ?? ST.en_attente)[2]} dot>{(ST[m.status] ?? ST.en_attente)[lang === "fr" ? 0 : 1]}</Badge>{m.error && <div className="t-xs" style={{ color: "var(--error-600)", maxWidth: 280 }}>{m.error}</div>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </div>
   );
 }
 
@@ -251,7 +299,7 @@ function PermissionMatrix() {
 }
 
 function SecurityPolicy() {
-  const { t, log, toast } = useApp();
+  const { t, toast } = useApp();
   const [p, setP] = useState<Policy>(getPolicy);
   const num = (k: keyof Policy, min: number, max: number) => (
     <span className="input" style={{ width: 120 }}><input type="number" min={min} max={max} value={p[k] as number} onChange={(e) => setP({ ...p, [k]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })} /></span>
@@ -269,7 +317,7 @@ function SecurityPolicy() {
         <div><label className="check-row" style={{ padding: 0 }}><input type="checkbox" checked={p.forceChangeOnReset} onChange={(e) => setP({ ...p, forceChangeOnReset: e.target.checked })} />{t("Activé", "On")}</label></div></div>
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
         <button className="btn" onClick={() => setP(DEFAULT_POLICY)}>{t("Valeurs recommandées", "Recommended values")}</button>
-        <button className="btn primary" onClick={() => { savePolicy(p); log({ action: t("politique de sécurité modifiée", "security policy changed"), target: "plateforme", status: "ok" }); toast({ tone: "success", title: t("Politique enregistrée", "Policy saved") }); }}>{t("Enregistrer", "Save")}</button>
+        <button className="btn primary" onClick={() => { savePolicy(p); logLocal({ action: t("politique de sécurité modifiée", "security policy changed"), target: "plateforme", status: "ok" }); toast({ tone: "success", title: t("Politique enregistrée", "Policy saved") }); }}>{t("Enregistrer", "Save")}</button>
       </div>
     </div>
   );

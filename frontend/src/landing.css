@@ -244,6 +244,7 @@
 .auth-fields .auth-alert { margin-top: 0; }
 .auth-alert.error { background: var(--error-50); color: var(--error-700); }
 .auth-alert.warning { background: var(--warning-50); color: var(--warning-700); }
+.auth-alert.success { background: var(--success-50); color: var(--success-700); }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 32px 0 16px; color: var(--text-4); font-size: 13px; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .demo-accounts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

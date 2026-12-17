@@ -4,6 +4,9 @@
 // needs the same rules enforced by the API (JWT, hashed passwords server-side).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { DEMO } from "./api";
+import { api, ApiError, hasToken, setToken } from "./backend";
+import { resetCollections } from "./store";
 
 export type Role = "analyst" | "supervisor" | "auditor" | "admin";
 export type Page = "dashboard" | "alertes" | "escalades" | "reclamations" | "assistant" | "lab" | "benchmark" | "ops" | "systeme" | "audit" | "annonces" | "parametres" | "admin" | "profil";
@@ -21,7 +24,7 @@ export const PAGES: Record<Page, Role[]> = {
   dashboard: ["analyst", "supervisor", "auditor", "admin"],
   alertes: ["analyst", "supervisor", "auditor"],
   escalades: ["analyst", "supervisor", "auditor"],
-  reclamations: ["supervisor", "auditor"],
+  reclamations: ["analyst", "supervisor", "auditor"],
   assistant: ["analyst", "supervisor"],
   lab: ["supervisor", "auditor"],
   benchmark: ["supervisor", "auditor"],
@@ -48,20 +51,28 @@ export const ACTIONS: Record<Action, Role[]> = {
 
 export interface User {
   id: string; name: string; email: string; role: Role; team: string;
-  hash: string; status: "active" | "locked" | "disabled"; failed: number; mustChange: boolean;
+  hash?: string; status: "active" | "locked" | "disabled"; failed: number; mustChange: boolean;
   lastLogin?: string; createdAt: string; photo?: string; phone?: string;
 }
 export interface ResetRequest { id: number; email: string; userId?: string; at: string; status: "pending" | "done" | "unknown" }
 export interface LoginEvent { id: number; at: string; email: string; ok: boolean; reason?: string }
-export type LoginResult = { ok: true; user: User } | { ok: false; reason: "unknown" | "bad_password" | "locked" | "disabled"; left?: number };
+export type LoginResult = { ok: true; user: User } | { ok: false; reason: "unknown" | "bad_password" | "locked" | "disabled" | "offline"; left?: number };
+export interface OutboxItem { id: number; to: string; subject: string; type: string; status: "envoye" | "echec" | "non_configure" | "en_attente"; error?: string | null; at: string }
+export interface Colleague { id: string; name: string; role: Role; photo?: string | null }
+export type ResetResult = { ok: true; email?: string } | { ok: false; reason: "invalid_link" | "weak" | "offline"; errors?: string[] };
 
 /** Security policy, editable by the administrator (Administration → Sécurité). */
 export interface Policy { maxFailed: number; idleMinutes: number; minLength: number; forceChangeOnReset: boolean; passwordDays: number }
 export const DEFAULT_POLICY: Policy = { maxFailed: 3, idleMinutes: 15, minLength: 10, forceChangeOnReset: true, passwordDays: 90 };
+let serverPolicy: Policy | null = null; // API mode: policy read from the database
 export function getPolicy(): Policy {
+  if (serverPolicy) return serverPolicy;
   try { return { ...DEFAULT_POLICY, ...JSON.parse(localStorage.getItem("bs-policy") ?? "{}") }; } catch { return DEFAULT_POLICY; }
 }
-export function savePolicy(p: Policy) { try { localStorage.setItem("bs-policy", JSON.stringify(p)); } catch { /* ignore */ } }
+export function savePolicy(p: Policy) {
+  if (!DEMO) { serverPolicy = p; api("PUT", "/admin/politique", p).catch(() => undefined); return; }
+  try { localStorage.setItem("bs-policy", JSON.stringify(p)); } catch { /* ignore */ }
+}
 export const IDLE_MINUTES = DEFAULT_POLICY.idleMinutes;
 
 /** Demo passwords: shown on the sign-in page, on purpose. */
@@ -115,7 +126,16 @@ function drop(k: string, store: Storage) { try { store.removeItem(k); } catch { 
 let seq = Date.now();
 
 interface AuthCtx {
+  /** "api" = accounts in PostgreSQL through FastAPI ; "demo" = accounts in this browser */
+  mode: "api" | "demo";
   ready: boolean;
+  /** API mode: emails sent by the platform, SMTP status, colleagues directory */
+  emails: OutboxItem[];
+  smtp: { configured: boolean; host: string | null } | null;
+  directory: Colleague[];
+  refresh: () => void;
+  checkResetLink: (token: string) => Promise<{ email: string; name: string; type: "reinit" | "invitation" } | null>;
+  resetWithLink: (token: string, password: string) => Promise<ResetResult>;
   user: User | null;
   users: User[];
   requests: ResetRequest[];
@@ -123,7 +143,7 @@ interface AuthCtx {
   expired: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
   logout: (why?: "user" | "idle") => void;
-  requestReset: (email: string) => void;
+  requestReset: (email: string) => Promise<void> | void;
   changePassword: (current: string, next: string) => Promise<boolean>;
   /** Admin actions */
   resetPassword: (userId: string) => Promise<string>;
@@ -140,6 +160,10 @@ interface AuthCtx {
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  return DEMO ? <LocalAuthProvider>{children}</LocalAuthProvider> : <ApiAuthProvider>{children}</ApiAuthProvider>;
+}
+
+function LocalAuthProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<User[]>(() => load<User[]>("bs-users", []));
   const [requests, setRequests] = useState<ResetRequest[]>(() => load<ResetRequest[]>("bs-reset-requests", []));
   const [history, setHistory] = useState<LoginEvent[]>(() => load<LoginEvent[]>("bs-logins", []));
@@ -252,10 +276,151 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const can = useCallback((a: Action) => !!user && ACTIONS[a].includes(user.role), [user]);
   const sees = useCallback((p: Page) => !!user && PAGES[p].includes(user.role), [user]);
 
+  const directory = useMemo(() => users.filter((u) => u.status === "active").map(({ id, name, role, photo }) => ({ id, name, role, photo })), [users]);
   const value = useMemo<AuthCtx>(() => ({
+    mode: "demo", emails: [], smtp: null, directory, refresh: () => undefined,
+    checkResetLink: async () => null, resetWithLink: async () => ({ ok: false, reason: "invalid_link" }),
     ready, user, users, requests, history, expired, login, logout, requestReset, changePassword,
     resetPassword, setStatus, setRole, addUser, updateProfile, updateUser, deleteUser, can, sees,
-  }), [ready, user, users, requests, history, expired, login, logout, requestReset, changePassword, resetPassword, setStatus, setRole, addUser, updateProfile, updateUser, deleteUser, can, sees]);
+  }), [directory, ready, user, users, requests, history, expired, login, logout, requestReset, changePassword, resetPassword, setStatus, setRole, addUser, updateProfile, updateUser, deleteUser, can, sees]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/* ------------------------------------------------------------------ API mode (FastAPI + PostgreSQL) */
+interface ApiUser extends Omit<User, "lastLogin" | "phone" | "photo"> { lastLogin: string | null; phone: string | null; photo: string | null }
+const fromApi = (u: ApiUser): User => ({ ...u, lastLogin: u.lastLogin ?? undefined, phone: u.phone ?? undefined, photo: u.photo ?? undefined });
+
+function ApiAuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [requests, setRequests] = useState<ResetRequest[]>([]);
+  const [history, setHistory] = useState<LoginEvent[]>([]);
+  const [emails, setEmails] = useState<OutboxItem[]>([]);
+  const [smtp, setSmtp] = useState<AuthCtx["smtp"]>(null);
+  const [directory, setDirectory] = useState<Colleague[]>([]);
+  const [ready, setReady] = useState(false);
+  const [expired, setExpired] = useState(false);
+  const lastActive = useRef(Date.now());
+
+  const usePolicy = (p?: Policy) => { if (p) serverPolicy = { ...DEFAULT_POLICY, ...p }; };
+
+  const loadAdmin = useCallback(async () => {
+    const [us, rq, hi, em] = await Promise.all([
+      api<ApiUser[]>("GET", "/admin/utilisateurs"),
+      api<ResetRequest[]>("GET", "/admin/demandes"),
+      api<LoginEvent[]>("GET", "/admin/connexions"),
+      api<{ smtp: AuthCtx["smtp"]; items: OutboxItem[] }>("GET", "/admin/courriels"),
+    ]);
+    setUsers(us.map(fromApi)); setRequests(rq); setHistory(hi); setEmails(em.items); setSmtp(em.smtp);
+  }, []);
+  const loadDirectory = useCallback(async () => { setDirectory(await api<Colleague[]>("GET", "/annuaire")); }, []);
+  const refresh = useCallback(() => {
+    if (!user) return;
+    loadDirectory().catch(() => undefined);
+    if (user.role === "admin") loadAdmin().catch(() => undefined);
+  }, [user, loadAdmin, loadDirectory]);
+
+  // Restore the session after a page reload.
+  useEffect(() => {
+    (async () => {
+      if (hasToken()) {
+        try { const r = await api<{ user: ApiUser; policy: Policy }>("GET", "/auth/moi"); usePolicy(r.policy); setUser(fromApi(r.user)); }
+        catch { setToken(null); }
+      } else {
+        api<Policy>("GET", "/auth/politique").then(usePolicy).catch(() => undefined);
+      }
+      setReady(true);
+    })();
+  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
+  // Admin screens stay fresh: new sign-ins, reset requests and emails appear by themselves.
+  useEffect(() => {
+    if (user?.role !== "admin") return;
+    const id = window.setInterval(() => loadAdmin().catch(() => undefined), 15_000);
+    return () => window.clearInterval(id);
+  }, [user, loadAdmin]);
+
+  const logout = useCallback((why: "user" | "idle" = "user") => {
+    if (hasToken()) api("POST", "/auth/deconnexion").catch(() => undefined);
+    setToken(null); setUser(null); setUsers([]); setExpired(why === "idle"); resetCollections();
+  }, []);
+  useEffect(() => {
+    const onExpired = () => { setToken(null); setUser(null); setExpired(true); };
+    window.addEventListener("bs-unauthorized", onExpired);
+    return () => window.removeEventListener("bs-unauthorized", onExpired);
+  }, []);
+  useEffect(() => {
+    if (!user) return;
+    const bump = () => { lastActive.current = Date.now(); };
+    const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
+    events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActive.current > getPolicy().idleMinutes * 60_000) logout("idle");
+    }, 15_000);
+    return () => { events.forEach((e) => window.removeEventListener(e, bump)); window.clearInterval(timer); };
+  }, [user, logout]);
+
+  const login = useCallback(async (email: string, password: string): Promise<LoginResult> => {
+    try {
+      const r = await api<{ token: string; user: ApiUser; policy: Policy }>("POST", "/auth/connexion", { email, password });
+      setToken(r.token); usePolicy(r.policy); resetCollections();
+      const u = fromApi(r.user);
+      lastActive.current = Date.now(); setExpired(false); setUser(u);
+      return { ok: true, user: u };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        const d = e.detail as { raison: LoginResult extends { reason: infer R } ? R : never; left?: number };
+        return { ok: false, reason: d.raison ?? "unknown", left: d.left };
+      }
+      return { ok: false, reason: "offline" };
+    }
+  }, []);
+
+  const requestReset = useCallback(async (email: string) => { await api("POST", "/auth/mot-de-passe-oublie", { email }); }, []);
+  const checkResetLink = useCallback(async (token: string) => {
+    try { const r = await api<{ email: string; name: string; type: "reinit" | "invitation"; policy: Policy }>("GET", `/auth/lien/${encodeURIComponent(token)}`); usePolicy(r.policy); return r; }
+    catch { return null; }
+  }, []);
+  const resetWithLink = useCallback(async (token: string, password: string): Promise<ResetResult> => {
+    try { const r = await api<{ email: string }>("POST", "/auth/reinitialiser", { token, password }); return { ok: true, email: r.email }; }
+    catch (e) {
+      if (e instanceof ApiError && e.status === 422) return { ok: false, reason: "weak", errors: (e.detail as { erreurs?: string[] }).erreurs };
+      if (e instanceof ApiError && e.status === 400) return { ok: false, reason: "invalid_link" };
+      return { ok: false, reason: "offline" };
+    }
+  }, []);
+  const changePassword = useCallback(async (current: string, next: string) => {
+    try { await api("POST", "/auth/mot-de-passe", { current, next }); setUser((u) => (u ? { ...u, mustChange: false } : u)); return true; }
+    catch { return false; }
+  }, []);
+  const updateProfile = useCallback((patch: Partial<Pick<User, "name" | "team" | "photo" | "phone">>) => {
+    const body = { ...patch, ...("photo" in patch ? { photo: patch.photo ?? "" } : {}) };
+    setUser((u) => (u ? { ...u, ...patch } : u));
+    api<ApiUser>("PATCH", "/auth/moi", body).then((u) => setUser(fromApi(u))).catch(() => undefined);
+  }, []);
+
+  // Admin actions: the API sends the emails (invitation, reset link, role change) and writes the audit log.
+  const after = useCallback(<T,>(p: Promise<T>) => p.finally(() => { loadAdmin().catch(() => undefined); loadDirectory().catch(() => undefined); }), [loadAdmin, loadDirectory]);
+  const resetPassword = useCallback(async (userId: string) => {
+    const r = await after(api<{ emailSent: boolean; link: string | null }>("POST", `/admin/utilisateurs/${userId}/reinitialiser`));
+    return r.link ?? "";
+  }, [after]);
+  const addUser = useCallback(async (u: { name: string; email: string; role: Role; team: string }) => {
+    const r = await after(api<{ emailSent: boolean; link: string | null }>("POST", "/admin/utilisateurs", u));
+    return r.link ?? "";
+  }, [after]);
+  const setStatus = useCallback((userId: string, status: User["status"]) => { after(api("PATCH", `/admin/utilisateurs/${userId}`, { status })).catch(() => undefined); }, [after]);
+  const setRole = useCallback((userId: string, role: Role) => { after(api("PATCH", `/admin/utilisateurs/${userId}`, { role })).catch(() => undefined); }, [after]);
+  const updateUser = useCallback((userId: string, patch: Partial<Pick<User, "name" | "email" | "team" | "role" | "phone">>) => { after(api("PATCH", `/admin/utilisateurs/${userId}`, patch)).catch(() => undefined); }, [after]);
+  const deleteUser = useCallback((userId: string) => { after(api("DELETE", `/admin/utilisateurs/${userId}`)).catch(() => undefined); }, [after]);
+
+  const can = useCallback((a: Action) => !!user && ACTIONS[a].includes(user.role), [user]);
+  const sees = useCallback((p: Page) => !!user && PAGES[p].includes(user.role), [user]);
+
+  const value = useMemo<AuthCtx>(() => ({
+    mode: "api", ready, user, users, requests, history, expired, emails, smtp, directory, refresh, checkResetLink, resetWithLink,
+    login, logout, requestReset, changePassword, resetPassword, setStatus, setRole, addUser, updateProfile, updateUser, deleteUser, can, sees,
+  }), [ready, user, users, requests, history, expired, emails, smtp, directory, refresh, checkResetLink, resetWithLink, login, logout, requestReset, changePassword, resetPassword, setStatus, setRole, addUser, updateProfile, updateUser, deleteUser, can, sees]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

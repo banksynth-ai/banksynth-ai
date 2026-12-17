@@ -12,7 +12,7 @@ import type { Escalation } from "../store";
 import { Badge, ButtonGroup, C, Card, Empty, FeaturedIcon, Page, PageHead, Trace } from "../components/ui";
 import type { StepState, Tone } from "../components/ui";
 import { CATEGORY, REASONS } from "../i18n";
-import { useApp } from "../state";
+import { useApp, notifyLocal } from "../state";
 import type { Decision } from "../state";
 import type { Alert, Explanation } from "../types";
 
@@ -94,7 +94,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
     decide(sel, d);
     if (d === "escalade" && !esc.items.some((e) => e.alertId === sel && e.status === "ouverte")) {
       esc.create({ alertId: sel, from: me.name, reason: t("Escaladé depuis la page Alertes : validation du superviseur demandée.", "Escalated from the Alerts page: supervisor sign-off requested."), status: "ouverte" }, "ESC");
-      notify({ title: t(`Nouvelle escalade sur ${sel}`, `New escalation on ${sel}`), body: me.name, en: { title: `New escalation on ${sel}`, body: me.name }, to: "/escalades", tone: "warning", roles: ["supervisor"] });
+      notifyLocal({ title: t(`Nouvelle escalade sur ${sel}`, `New escalation on ${sel}`), body: me.name, en: { title: `New escalation on ${sel}`, body: me.name }, to: "/escalades", tone: "warning", roles: ["supervisor"] });
     }
     recordDecision(sel, d, me.name).catch(() => toast({ tone: "error", title: t("Décision non enregistrée côté serveur", "Decision not saved on the server"), body: t("L'API a refusé la note.", "The API rejected the note.") }));
     log({ action: `décision : ${DECISION[d][0].toLowerCase()}`, target: sel, status: d === "escalade" ? "escaladé" : "ok" });

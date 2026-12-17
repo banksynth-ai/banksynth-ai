@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Megaphone, Pencil, Pin, Plus, Trash2, X } from "lucide-react";
 import { Badge, Card, Empty, Page, PageHead } from "../components/ui";
 import type { Tone } from "../components/ui";
-import { useApp } from "../state";
+import { useApp, logLocal, notifyLocal } from "../state";
 import { fmtDate, SEED_ANNOUNCEMENTS, useCollection } from "../store";
 import type { Announcement } from "../store";
 import { ConfirmModal } from "./Admin";
@@ -37,7 +37,7 @@ function Form({ initial, onClose, onSave }: { initial: Draft; onClose: () => voi
 }
 
 export default function Announcements() {
-  const { t, lang, me, log, toast, notify } = useApp();
+  const { t, lang, me, toast } = useApp();
   const { items, create, update, remove } = useCollection<Announcement>("bs-announcements", SEED_ANNOUNCEMENTS);
   const [form, setForm] = useState<Announcement | "new" | null>(null);
   const [del, setDel] = useState<Announcement | null>(null);
@@ -69,12 +69,12 @@ export default function Announcements() {
       <AnimatePresence>{form && <Form initial={form === "new" ? { title: "", body: "", level: "info", pinned: false } : form} onClose={() => setForm(null)} onSave={(d) => {
         if (form === "new") {
           const row = create({ ...d, author: me.name }, "ANN");
-          notify({ title: d.title, body: d.body.slice(0, 90), en: { title: d.title, body: d.body.slice(0, 90) }, to: "/dashboard", tone: d.level === "urgent" ? "error" : d.level === "maintenance" ? "warning" : "brand" });
-          log({ action: t("annonce publiée", "announcement published"), target: row.id, status: "ok" });
-        } else { update(form.id, d); log({ action: t("annonce modifiée", "announcement edited"), target: form.id, status: "ok" }); }
+          notifyLocal({ title: d.title, body: d.body.slice(0, 90), en: { title: d.title, body: d.body.slice(0, 90) }, to: "/dashboard", tone: d.level === "urgent" ? "error" : d.level === "maintenance" ? "warning" : "brand" });
+          logLocal({ action: t("annonce publiée", "announcement published"), target: row.id, status: "ok" });
+        } else { update(form.id, d); logLocal({ action: t("annonce modifiée", "announcement edited"), target: form.id, status: "ok" }); }
         toast({ tone: "success", title: t("Annonce enregistrée", "Announcement saved") }); setForm(null);
       }} />}</AnimatePresence>
-      <AnimatePresence>{del && <ConfirmModal title={t("Supprimer l'annonce ?", "Delete the announcement?")} text={del.title} confirm={t("Supprimer", "Delete")} onConfirm={() => { remove(del.id); log({ action: t("annonce supprimée", "announcement deleted"), target: del.id, status: "ok" }); toast({ tone: "success", title: t("Annonce supprimée", "Announcement deleted") }); }} onClose={() => setDel(null)} />}</AnimatePresence>
+      <AnimatePresence>{del && <ConfirmModal title={t("Supprimer l'annonce ?", "Delete the announcement?")} text={del.title} confirm={t("Supprimer", "Delete")} onConfirm={() => { remove(del.id); logLocal({ action: t("annonce supprimée", "announcement deleted"), target: del.id, status: "ok" }); toast({ tone: "success", title: t("Annonce supprimée", "Announcement deleted") }); }} onClose={() => setDel(null)} />}</AnimatePresence>
     </Page>
   );
 }
