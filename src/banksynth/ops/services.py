@@ -25,7 +25,12 @@ from banksynth.ops.cascade_stub import CascadeStub
 from banksynth.ops.config import Parametres
 from banksynth.ops.db import base_disponible, creer_moteur, creer_tables, fabrique_sessions
 from banksynth.ops.disjoncteur import CircuitOuvert, Disjoncteur
-from banksynth.ops.monitoring import Mesures
+from banksynth.ops.monitoring import (
+    JournalAlertes,
+    Mesures,
+    comparer_aux_seuils,
+    indicateurs_llm,
+)
 from banksynth.ops.regles_secours import ReglesSecours
 from banksynth.ops.tables import Alert, Explanation, LlmCall
 
@@ -74,6 +79,7 @@ class Services:
         self.moteur = creer_moteur(parametres.base_url)
         self.sessions = fabrique_sessions(self.moteur)
         self.mesures = Mesures(cfg["api"]["taille_fenetre"])
+        self.journal_alertes = JournalAlertes()
         self.regles = ReglesSecours(cfg["regles_secours"])
         d = cfg["disjoncteur"]
         self.disj_detecteur = Disjoncteur("detecteur", d["echecs_max"], d["reouverture_s"])
@@ -112,8 +118,48 @@ class Services:
         while not self._arret.wait(intervalle):
             try:
                 self.verifier_sante()
+                self.surveiller_seuils()
             except Exception:
                 journal.exception("Contrôle de santé en échec")
+
+    # ------------------------------------------------------------------ mesures et alertes
+    def metriques(self) -> dict[str, Any]:
+        cfg, mesures = self.parametres.cfg, self.mesures
+        seuils = cfg["seuils"]
+        n, taux = mesures.taux_alertes()
+        reference = self.detecteur.reference if self.detecteur else None
+        derive = mesures.derive(reference, seuils["min_observations"])
+        try:
+            with self.sessions() as session:
+                llm = indicateurs_llm(session)
+        except SQLAlchemyError:
+            self.base_ok = False
+            llm = None
+        recentes = mesures.latences(cfg["api"]["fenetre_alertes_s"])
+        return {
+            "latences": mesures.latences(),
+            "detection": {
+                "demandes": n,
+                "taux_alertes": None if taux is None else round(taux, 4),
+                "scores_en_mode_degrade": mesures.scores_degrades,
+                "ecritures_perdues": mesures.ecritures_perdues,
+            },
+            "llm": llm,
+            "explications_degradees": mesures.explications_degradees,
+            "derive": derive,
+            "seuils": seuils,
+            "alertes_monitoring": comparer_aux_seuils(seuils, recentes, (n, taux), derive, llm),
+            "evenements": self.journal_alertes.evenements(),
+        }
+
+    def surveiller_seuils(self) -> None:
+        """Ouvre ou ferme les alertes : services en panne et seuils dépassés."""
+        pannes = [
+            {"indicateur": f"service:{nom}", "valeur": 1, "seuil": 0,
+             "action": "mode dégradé actif ; voir docs/runbook.md"}
+            for nom, s in self.etat_sante()["services"].items() if s["etat"] != "ok"
+        ]
+        self.journal_alertes.actualiser(pannes + self.metriques()["alertes_monitoring"])
 
     # ------------------------------------------------------------------ santé
     def verifier_sante(self) -> None:

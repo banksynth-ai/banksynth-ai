@@ -1,5 +1,5 @@
 *
-!requirements-api.txt
+!requirements-api.lock.txt
 !src
 !api
 !configs

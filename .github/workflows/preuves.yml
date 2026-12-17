@@ -1,0 +1,79 @@
+# Preuves d'exploitation (consignes ECE, section 05) : smoke test, rollback, charge, incident.
+# Machine GitHub jetable ; rien n'est déployé publiquement. Lancement manuel : onglet Actions.
+name: Preuves d'exploitation
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/preuves.yml
+      - scripts/m3_smoke.py
+      - scripts/m3_deployer.py
+      - scripts/m3_charge.py
+      - scripts/m3_incident.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preuves-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preuves:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash  # pipefail : un échec avant « tee » reste un échec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-*.txt
+      - run: pip install -r requirements-m3.lock.txt && mkdir preuves
+      - name: Machine et Ollama (Qwen 1.5B, vrai modèle)
+        run: |
+          echo "MACHINE=GitHub Actions, $(nproc) vCPU, $(free -g | awk '/Mem/{print $2}') Go, $(lscpu | sed -n 's/^Model name: *//p')" | tee -a "$GITHUB_ENV"
+          docker run -d --name ollama -p 11434:11434 -e OLLAMA_KEEP_ALIVE=-1 ollama/ollama
+          timeout 60 sh -c 'until curl -sf localhost:11434/api/tags; do sleep 1; done'
+          docker exec ollama ollama pull qwen2.5:1.5b 2>&1 | tail -1
+      - name: Trois versions de l'image (stable, candidate, candidate cassée)
+        run: |
+          docker build -q -t banksynth-api:stable .
+          printf 'FROM banksynth-api:stable\nLABEL version=candidate\n' | docker build -q -t banksynth-api:candidate -
+          printf 'FROM banksynth-api:stable\nUSER root\nRUN rm -r /app/artifacts/detecteur\nUSER banksynth\n' | docker build -q -t banksynth-api:cassee -
+      - name: Déploiement, mise à jour, puis rollback automatique
+        run: |
+          {
+            python scripts/m3_deployer.py stable
+            python scripts/m3_deployer.py candidate
+            avant=$(docker compose exec -T postgres psql -U banksynth -Atc 'select count(*) from alerts')
+            code=0; python scripts/m3_deployer.py cassee || code=$?
+            apres=$(docker compose exec -T postgres psql -U banksynth -Atc 'select count(*) from alerts')
+            echo "Code de sortie : $code (1 attendu). Alertes en base avant : $avant ; après : $apres"
+            docker compose ps api --format '{{.Image}} {{.Status}}'
+            python scripts/m3_smoke.py
+            test "$code" = 1 && test "$apres" -ge "$avant"
+          } 2>&1 | tee preuves/rollback.txt
+      - name: Incident contrôlé (arrêt réel d'Ollama et de PostgreSQL)
+        run: python scripts/m3_incident.py --ollama ollama --sortie preuves/incident.json
+      - name: Charge, deux paliers
+        run: python scripts/m3_charge.py --paliers 4 16 --duree 60 --machine "$MACHINE" --sortie preuves/charge.json
+      - name: Logs corrélés et alertes
+        if: always()
+        run: |
+          id=$(python -c "import json;print(json.load(open('preuves/incident.json'))['etapes'][0]['pendant']['requete_id'])") || true
+          docker compose logs --no-log-prefix api > logs.txt
+          { echo "# Une requête /explain pendant la panne du LLM : requete_id=$id"; grep "$id" logs.txt
+            echo "# Alertes ouvertes et fermées automatiquement"; grep banksynth.alertes logs.txt | head -20; } | tee preuves/logs.jsonl
+      - if: always()
+        run: |
+          for f in preuves/*; do { echo "### $f"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preuves
+          path: preuves/

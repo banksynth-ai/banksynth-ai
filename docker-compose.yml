@@ -24,6 +24,8 @@ services:
 
   api:
     build: .
+    # Version déployée : scripts/m3_deployer.py la change et revient en arrière si le test échoue.
+    image: banksynth-api:${BANKSYNTH_VERSION:-local}
     environment:
       BANKSYNTH_DATABASE_URL: postgresql+psycopg://banksynth:${POSTGRES_PASSWORD:-banksynth_dev}@postgres:5432/banksynth
       # m4 = vraie cascade ; stub = bouchon factice (réponses marquées « simule »)
