@@ -44,12 +44,13 @@ export const j1Results = [
 ];
 
 // From a dry run of scripts/run_llm_benchmark.py --mock (fake LLM): pipeline check only.
+// Measured on 12 December 2026 (Ollama, laptop CPU, 30 cases × 3 runs) — experiments/llm_summary.csv
 export const llmSummary: LlmSummaryRow[] = [
-  { strategy: "prompt_only", compliance_pct: 10, critical_ok: "1/3", shown_rejected: 9, invented_factor_pct: 80, calls_per_case: 1.0, p95_s: 0.9 },
-  { strategy: "mono_A", compliance_pct: 50, critical_ok: "1/3", shown_rejected: 5, invented_factor_pct: 40, calls_per_case: 1.0, p95_s: 0.9 },
-  { strategy: "mono_B", compliance_pct: 90, critical_ok: "2/3", shown_rejected: 1, invented_factor_pct: 0, calls_per_case: 1.0, p95_s: 2.5 },
-  { strategy: "cascade", compliance_pct: 100, critical_ok: "3/3", shown_rejected: 0, invented_factor_pct: 0, calls_per_case: 1.2, p95_s: 3.4 },
-  { strategy: "cascade_no_rules", compliance_pct: 100, critical_ok: "3/3", shown_rejected: 0, invented_factor_pct: 0, calls_per_case: 1.5, p95_s: 3.4 },
+  { strategy: "prompt_only", compliance_pct: 4.4, critical_ok: "0/27", shown_rejected: 41, invented_factor_pct: 33.3, calls_per_case: 1.0, p95_s: 10.7 },
+  { strategy: "mono_A", compliance_pct: 43.3, critical_ok: "2/27", shown_rejected: 38, invented_factor_pct: 24.4, calls_per_case: 1.0, p95_s: 10.7 },
+  { strategy: "mono_B", compliance_pct: 57.8, critical_ok: "3/27", shown_rejected: 30, invented_factor_pct: 8.9, calls_per_case: 1.0, p95_s: 36.5 },
+  { strategy: "cascade", compliance_pct: 83.3, critical_ok: "21/27", shown_rejected: 0, invented_factor_pct: 6.7, calls_per_case: 1.17, p95_s: 50.0 },
+  { strategy: "cascade_no_rules", compliance_pct: 80.0, critical_ok: "21/27", shown_rejected: 0, invented_factor_pct: 6.7, calls_per_case: 1.6, p95_s: 53.7 },
 ];
 
 export const latency = Array.from({ length: 30 }, (_, i) => ({

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Bar, BarChart, CartesianGrid, Cell, ErrorBar, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CircleCheck, CircleX, FlaskConical, Info } from "lucide-react";
-import { DEMO, getLlmSummary } from "../api";
+import { getLlmSummary } from "../api";
 import { Badge, ButtonGroup, C, Card, FeaturedIcon, Page, PageHead } from "../components/ui";
 import { j1Results } from "../demo/data";
 import { useApp } from "../state";
@@ -38,9 +38,7 @@ export default function Benchmark() {
       <PageHead title="Benchmark" description={t("J1 : les données synthétiques aident-elles le détecteur ? J2 : la cascade explique-t-elle mieux qu'un modèle seul ?", "J1: does synthetic data help the detector? J2: does the cascade explain better than a single model?")}
         actions={<ButtonGroup value={tab} onChange={setTab} options={[{ value: "j2", label: "J2 · Multi-LLM" }, { value: "j1", label: t("J1 · Génération", "J1 · Generation") }]} />} />
 
-      {DEMO && (
-        <div className="question mb"><Info size={20} /><span>{t("Ces chiffres viennent d'un faux LLM qui vérifie le pipeline. Ils seront remplacés par", "These figures come from a fake LLM that checks the pipeline. They will be replaced by")} <span className="mono">experiments/llm_summary.csv</span> {t("à la fin du run sur Ollama.", "when the Ollama run ends.")}</span></div>
-      )}
+      <div className="question mb"><Info size={20} /><span>{t("Mesuré le 12 décembre 2026 sur Ollama (CPU portable), 30 cas × 3 passages, énergie suivie avec CodeCarbon. Source :", "Measured on 12 December 2026 on Ollama (laptop CPU), 30 cases × 3 runs, energy tracked with CodeCarbon. Source:")} <span className="mono">experiments/llm_summary.csv</span>.</span></div>
 
       {tab === "j2" ? (
         <>
@@ -59,7 +57,7 @@ export default function Benchmark() {
               </div>
             </Card>
             <Card title={t("Décision H2", "H2 decision")} description={t("Règle fixée avant le run. Sinon, retour à mono-A.", "Rule fixed before the run. Otherwise, fall back to mono-A.")}
-              actions={<Badge tone={h2 ? "success" : "error"} dot>{h2 ? t("Retenue", "Accepted") : t("Rejetée", "Rejected")}{DEMO ? t(" · simulé", " · simulated") : ""}</Badge>}>
+              actions={<Badge tone={h2 ? "success" : "error"} dot>{h2 ? t("Retenue", "Accepted") : t("Rejetée", "Rejected")}</Badge>}>
               <div className="card-body" style={{ paddingTop: 8 }}>
                 <ul className="feed">
                   {checks.map((x, i) => (

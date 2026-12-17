@@ -44,6 +44,7 @@ export default function Landing() {
     { k: t("Prompt seul", "Prompt only"), v: 4.4 },
     { k: t("Petit modèle seul", "Small model alone"), v: 43.3 },
     { k: t("Grand modèle seul", "Large model alone"), v: 57.8 },
+    { k: t("Cascade sans règles", "Cascade without rules"), v: 80.0 },
     { k: t("Cascade vérifiée", "Verified cascade"), v: 83.3, hi: true },
   ];
 
@@ -225,12 +226,12 @@ export default function Landing() {
             <ul className="lp-checks">
               <li><Check size={16} />{t("Le contexte compte : 4 % → 43 % avec le même petit modèle", "Context matters: 4% → 43% with the same small model")}</li>
               <li><Check size={16} />{t("Un grand modèle seul ne suffit pas : 3 cas critiques sur 27", "A large model alone is not enough: 3 of 27 critical cases")}</li>
-              <li><Check size={16} />{t("Limite assumée : latence p95 de 50 s sur CPU (objectif 15 s)", "Known limit: p95 latency of 50 s on CPU (target 15 s)")}</li>
+              <li><Check size={16} />{t("Hypothèse H2 rejetée selon la règle fixée à l'avance : 21 cas critiques sur 27 (objectif 27) et p95 de 50 s sur CPU (objectif 15 s)", "H2 rejected by the rule set in advance: 21 of 27 critical cases (target 27) and 50 s p95 on CPU (target 15 s)")}</li>
             </ul>
           </Reveal>
           <Reveal delay={0.1} className="lp-chart-card">
             <div className="lp-chart-head"><b>{t("Réponses conformes", "Compliant answers")}</b><span>%</span></div>
-            <div style={{ height: 260 }}>
+            <div style={{ height: 300 }}>
               <ResponsiveContainer>
                 <BarChart data={bench} layout="vertical" margin={{ left: 8, right: 72, top: 4, bottom: 4 }}>
                   <XAxis type="number" domain={[0, 100]} hide />
@@ -243,7 +244,7 @@ export default function Landing() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <p className="lp-foot-note" style={{ textAlign: "left" }}>{t("La 5e stratégie (cascade sans règles, l'ablation) est en cours de mesure.", "The 5th strategy (cascade without rules, the ablation) is being measured.")}</p>
+            <p className="lp-foot-note" style={{ textAlign: "left" }}>{t("Les règles ne changent presque pas la conformité, mais divisent la latence médiane par 3,5 (37,5 s → 10,6 s) et l'énergie de 38 %.", "The rules barely change compliance, but cut median latency 3.5× (37.5 s → 10.6 s) and energy by 38%.")}</p>
           </Reveal>
         </div>
       </section>

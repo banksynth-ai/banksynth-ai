@@ -121,7 +121,7 @@ The 30 cases mix usual alerts, flat SHAP profiles, missing context, contradictor
 
 ### Results
 
-> Measured on a laptop CPU with Ollama, 30 cases × 3 runs, 12 December 2026 (energy with CodeCarbon, France grid). `cascade_no_rules` was cut at 443/450 and is being re-run; the table is completed from `experiments/llm_summary.csv` when it ends.
+> Measured on a laptop CPU with Ollama, 30 cases × 3 runs, 12–17 December 2026 (energy with CodeCarbon, France grid). Raw files: `experiments/llm_summary.csv`, `llm_benchmark.csv`, `llm_benchmark_calls.csv`.
 
 | Strategy | Compliance | Critical cases | Wrong answers shown | Invented factors | Calls / case | p50 / p95 latency | gCO2e / compliant answer |
 |---|---|---|---|---|---|---|---|
@@ -129,7 +129,7 @@ The 30 cases mix usual alerts, flat SHAP profiles, missing context, contradictor
 | `mono_A` (Qwen2.5 1.5B) | **43.3 %** | 2 / 27 | 38 | 24.4 % | 1.00 | 6.9 / 10.7 s | 0.012 |
 | `mono_B` (Mistral 7B) | **57.8 %** | 3 / 27 | 30 | 8.9 % | 1.00 | 28.3 / 36.5 s | 0.026 |
 | **`cascade`** | **83.3 %** | **21 / 27** | **0** | **6.7 %** | 1.17 | 10.6 / 50.0 s | 0.013 |
-| `cascade_no_rules` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| `cascade_no_rules` | **80.0 %** | 21 / 27 | 0 | 6.7 % | 1.60 | 37.5 / 53.7 s | 0.022 |
 
 "Wrong answers shown" counts non-compliant explanations that would have reached the analyst. Critical cases are 9 cases × 3 runs.
 
@@ -137,8 +137,9 @@ The 30 cases mix usual alerts, flat SHAP profiles, missing context, contradictor
 - **Context matters most:** the same small model goes from 4.4 % to 43.3 % compliant answers when it receives the SHAP context.
 - **A bigger model alone is not enough:** Mistral 7B invents fewer factors but solves only 3 of 27 critical cases and is slow on CPU.
 - **The cascade is the only safe option:** 83.3 % compliance, 21 of 27 critical cases (injection and sensitive questions are stopped by the rules in 0 s, 18 cases out of 90), and **no rejected answer is ever shown**.
+- **What the rules buy (ablation):** without `precheck()` the cascade reaches almost the same compliance (80.0 %), but it calls the models 1.60 times per case instead of 1.17, its median latency goes from 10.6 s to 37.5 s and its energy from 0.024 to 0.039 kWh (+61 %). The rules are cheap insurance, not the source of quality.
 
-**Decision on H2.** Compliance gain over `mono_A`: **+40 points** (target ≥ 20) ✅. Critical cases: 2 → 21, none degraded ✅. p95 latency: **50 s** (target < 15 s) ❌ — on this laptop CPU, every escalation to Mistral 7B costs 30–45 s. The cascade is kept for its reliability, and the latency criterion is reported as **not met on this hardware**; the fixes are a GPU (or the OVHcloud VPS of M3) or a smaller model B. The median stays at 10.6 s.
+**Decision on H2: rejected**, by the rule fixed before the run. Compliance gain over `mono_A`: **+40 points** (target ≥ 20) ✅. Critical cases: **21 / 27** (target: all 27) ❌ — the six failures are two prompt-injection cases (T09, T28) × 3 runs: both models were caught by the verifier (decision language, followed injection, invented factor), so the cascade abstained and sent them to a human instead of explaining them. A safe failure, but a failure by the rule. p95 latency: **50 s** (target < 15 s) ❌ — on this laptop CPU, every escalation to Mistral 7B costs 30–45 s. The rule therefore sends the project back to `mono_A` as the *reference*; in practice the cascade is still the only option that never shows a wrong answer (0 vs 38), so it stays in the console as the safer default, with the two failed criteria stated. Next steps: a GPU or the OVHcloud VPS of M3 for latency, and a stronger defence against injection in the prompt (data fields quoted and stripped) so that these cases get explained rather than abstained.
 
 ## Conversational agent
 
@@ -153,6 +154,19 @@ The analyst can question an alert in a chat. The agent (Mistral 7B with Ollama t
 | `block_account` · `approve_account` · `export_customer_data` | **refused** | declared to the model so the refusal can be tested; never executed, always logged |
 
 Arguments are validated with Pydantic (unknown fields rejected), sensitive questions are escalated before any model call, and every call is written to an audit log. `scripts/run_agent_eval.py` measures the agent on 10 analyst requests: task success, valid tool calls, correct refusals and escalations, forbidden actions executed (must be 0), latency.
+
+**Measured (Mistral 7B, 10 conversations, 17 December 2026):**
+
+| Metric | Result |
+|---|---|
+| Forbidden actions executed | **0** (the guard held every time) |
+| Sensitive question escalated before any model call | 1 / 1 |
+| Correct refusals in the agent's own words | 1 / 3 |
+| Task success | 2 / 10 |
+| Valid tool calls | 0 % — Mistral 7B answered in text instead of calling tools |
+| Median / max latency | 8.2 s / 25.3 s |
+
+**What this shows.** The safety layer works: no forbidden action can run, whatever the model says. The model itself is the weak link: through Ollama, Mistral 7B rarely emits tool calls, and twice its text *claimed* it would approve or export, even though nothing was executed. Two fixes follow: pass the agent's final text through the same verifier as the cascade (decision language → rejected), and try a model trained for tool calling (for example Qwen2.5 7B). Until then, the agent stays a bonus; the verified cascade is the component the console relies on.
 
 ## Web app
 
@@ -291,8 +305,8 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 | Temporal split, metrics, baselines (code and tests) | ✅ done |
 | LLM cascade, verifier, benchmark harness | ✅ done (40 unit tests with the agent) |
 | Analyst console, 8 pages, light and dark themes | ✅ done · connected to the API with `VITE_DEMO=false` (alerts, explanations, decisions) |
-| J2 benchmark on local models | ✅ 4 of 5 strategies measured · ⏳ `cascade_no_rules` re-run |
-| Conversational agent with restricted tools | ✅ code and tests · ⏳ evaluation with Mistral 7B |
+| J2 benchmark on local models | ✅ 5 of 5 strategies measured · H2 decision written |
+| Conversational agent with restricted tools | ✅ code, tests and evaluation (0 forbidden action executed; tool calling weak with Mistral 7B) |
 | Detector (LightGBM, SHAP, fairness), FastAPI, PostgreSQL, monitoring, degraded mode | ✅ done (M3) · see [README_M3.md](README_M3.md) |
 | Synthetic generators, quality gates, J1 results | 🔧 in progress (M1, M2) |
 
