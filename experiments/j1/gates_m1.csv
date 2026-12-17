@@ -1,0 +1,151 @@
+generator,seed,gate,value,threshold,passed,detail
+smotenc,0,validite,1.0,= 100 %,True,0 lignes invalides
+smotenc,0,fidelite,0.4082937417279345,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+smotenc,0,realisme,0.9418138506141916,<= 0.65,False,
+smotenc,0,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CE', 'employment_status=CG', 'housing_status=BG']"
+smotenc,0,confidentialite,2.0481969060559404,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+smotenc,1,validite,1.0,= 100 %,True,0 lignes invalides
+smotenc,1,fidelite,0.4114570720333727,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+smotenc,1,realisme,0.9410631898670176,<= 0.65,False,
+smotenc,1,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CE', 'employment_status=CG', 'housing_status=BG', 'source=TELEAPP']"
+smotenc,1,confidentialite,2.021972256636672,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+smotenc,2,validite,1.0,= 100 %,True,0 lignes invalides
+smotenc,2,fidelite,0.3954641625980539,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+smotenc,2,realisme,0.9413552932720746,<= 0.65,False,
+smotenc,2,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+smotenc,2,confidentialite,2.032552099666737,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+smotenc,3,validite,1.0,= 100 %,True,0 lignes invalides
+smotenc,3,fidelite,0.4039372468288685,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+smotenc,3,realisme,0.9398998485839622,<= 0.65,False,
+smotenc,3,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+smotenc,3,confidentialite,2.0239939432621217,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+smotenc,4,validite,1.0,= 100 %,True,0 lignes invalides
+smotenc,4,fidelite,0.3829866898479724,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+smotenc,4,realisme,0.9403421127362006,<= 0.65,False,
+smotenc,4,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+smotenc,4,confidentialite,2.015683576319465,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+gaussiancopula,0,validite,1.0,= 100 %,True,0 lignes invalides
+gaussiancopula,0,fidelite,0.5083994223086975,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+gaussiancopula,0,realisme,0.9927283004399792,<= 0.65,False,
+gaussiancopula,0,diversite,0.0,"< 1% doublons, aucune categorie absente",False,categories absentes : ['payment_type=AE']
+gaussiancopula,0,confidentialite,2.5837699310608593,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+gaussiancopula,1,validite,1.0,= 100 %,True,0 lignes invalides
+gaussiancopula,1,fidelite,0.5172392351824583,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+gaussiancopula,1,realisme,0.9930978585841728,<= 0.65,False,
+gaussiancopula,1,diversite,0.0,"< 1% doublons, aucune categorie absente",True,
+gaussiancopula,1,confidentialite,2.5961772701756205,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+gaussiancopula,2,validite,1.0,= 100 %,True,0 lignes invalides
+gaussiancopula,2,fidelite,0.5032058254566115,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+gaussiancopula,2,realisme,0.9935910342512052,<= 0.65,False,
+gaussiancopula,2,diversite,0.0,"< 1% doublons, aucune categorie absente",False,categories absentes : ['housing_status=BG']
+gaussiancopula,2,confidentialite,2.591424309502922,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+gaussiancopula,3,validite,1.0,= 100 %,True,0 lignes invalides
+gaussiancopula,3,fidelite,0.4985906234823526,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+gaussiancopula,3,realisme,0.9930873827780246,<= 0.65,False,
+gaussiancopula,3,diversite,0.0,"< 1% doublons, aucune categorie absente",False,categories absentes : ['housing_status=BG']
+gaussiancopula,3,confidentialite,2.579219249570297,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+gaussiancopula,4,validite,1.0,= 100 %,True,0 lignes invalides
+gaussiancopula,4,fidelite,0.4951617117529615,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+gaussiancopula,4,realisme,0.9935303317710386,<= 0.65,False,
+gaussiancopula,4,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'housing_status=BG']"
+gaussiancopula,4,confidentialite,2.5575583064294323,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+ctgan,0,validite,1.0,= 100 %,True,0 lignes invalides
+ctgan,0,fidelite,0.3903265965238308,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+ctgan,0,realisme,0.984817215470219,<= 0.65,False,
+ctgan,0,diversite,0.0,"< 1% doublons, aucune categorie absente",True,
+ctgan,0,confidentialite,2.64243183453562,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+ctgan,1,validite,1.0,= 100 %,True,0 lignes invalides
+ctgan,1,fidelite,0.4107851336201875,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+ctgan,1,realisme,0.9747768325921476,<= 0.65,False,
+ctgan,1,diversite,0.0,"< 1% doublons, aucune categorie absente",True,
+ctgan,1,confidentialite,2.7315693471190654,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+ctgan,2,validite,1.0,= 100 %,True,0 lignes invalides
+ctgan,2,fidelite,0.3261696850365015,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+ctgan,2,realisme,0.9730921242844224,<= 0.65,False,
+ctgan,2,diversite,0.0,"< 1% doublons, aucune categorie absente",True,
+ctgan,2,confidentialite,2.831899167817339,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+ctgan,3,validite,1.0,= 100 %,True,0 lignes invalides
+ctgan,3,fidelite,0.3478461971696872,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+ctgan,3,realisme,0.981035238730452,<= 0.65,False,
+ctgan,3,diversite,0.0,"< 1% doublons, aucune categorie absente",True,
+ctgan,3,confidentialite,2.8651192395128837,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+ctgan,4,validite,1.0,= 100 %,True,0 lignes invalides
+ctgan,4,fidelite,0.3686043702041597,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+ctgan,4,realisme,0.9854146223981374,<= 0.65,False,
+ctgan,4,diversite,0.0,"< 1% doublons, aucune categorie absente",True,
+ctgan,4,confidentialite,2.469889544937094,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tvae,0,validite,1.0,= 100 %,True,0 lignes invalides
+tvae,0,fidelite,0.356358523062945,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+tvae,0,realisme,0.9880867356411204,<= 0.65,False,
+tvae,0,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CF', 'employment_status=CE', 'employment_status=CG', 'housing_status=BD', 'housing_status=BG', 'housing_status=BF', 'device_os=x11']"
+tvae,0,confidentialite,1.711013903734647,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+tvae,1,validite,1.0,= 100 %,True,0 lignes invalides
+tvae,1,fidelite,0.3698681862886573,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+tvae,1,realisme,0.9944144988408204,<= 0.65,False,
+tvae,1,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CF', 'employment_status=CB', 'employment_status=CE', 'employment_status=CG', 'housing_status=BD', 'housing_status=BG', 'housing_status=BF', 'device_os=x11']"
+tvae,1,confidentialite,1.6477031965996485,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+tvae,2,validite,1.0,= 100 %,True,0 lignes invalides
+tvae,2,fidelite,0.4300683429520419,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+tvae,2,realisme,0.9950138323537776,<= 0.65,False,
+tvae,2,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CF', 'employment_status=CB', 'employment_status=CE', 'employment_status=CG', 'housing_status=BD', 'housing_status=BG', 'housing_status=BF', 'source=TELEAPP', 'device_os=macintosh', 'device_os=x11']"
+tvae,2,confidentialite,1.6273001737064177,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+tvae,3,validite,1.0,= 100 %,True,0 lignes invalides
+tvae,3,fidelite,0.3840602084951698,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+tvae,3,realisme,0.9937387792413654,<= 0.65,False,
+tvae,3,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CF', 'employment_status=CB', 'employment_status=CE', 'employment_status=CG', 'housing_status=BD', 'housing_status=BG', 'housing_status=BF', 'device_os=x11']"
+tvae,3,confidentialite,1.6876602552292377,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+tvae,4,validite,1.0,= 100 %,True,0 lignes invalides
+tvae,4,fidelite,0.3851505179207138,<= 1.5 x ecart reel-reel (0.313),False,reference reel-reel = 0.208
+tvae,4,realisme,0.992527935595948,<= 0.65,False,
+tvae,4,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CF', 'employment_status=CB', 'employment_status=CE', 'employment_status=CG', 'housing_status=BD', 'housing_status=BG', 'housing_status=BF', 'source=TELEAPP', 'device_os=macintosh', 'device_os=x11']"
+tvae,4,confidentialite,1.6803003331572746,>= DCR reel-reel (2.283) et zero copie,False,copies exactes : 0
+tabddpm,0,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm,0,fidelite,0.0632932017802678,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm,0,realisme,0.5000802467822982,<= 0.65,True,
+tabddpm,0,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+tabddpm,0,confidentialite,2.3444241132543184,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm,1,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm,1,fidelite,0.0797545747678336,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm,1,realisme,0.5756194034868269,<= 0.65,True,
+tabddpm,1,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+tabddpm,1,confidentialite,2.3178473335969167,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm,2,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm,2,fidelite,0.0525017996794903,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm,2,realisme,0.5564724444681053,<= 0.65,True,
+tabddpm,2,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+tabddpm,2,confidentialite,2.3366149507126734,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm,3,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm,3,fidelite,0.0626889556437543,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm,3,realisme,0.5577285026561511,<= 0.65,True,
+tabddpm,3,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+tabddpm,3,confidentialite,2.3946702700567206,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm,4,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm,4,fidelite,0.0563289326713583,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm,4,realisme,0.5846114682292355,<= 0.65,True,
+tabddpm,4,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'employment_status=CG', 'housing_status=BF', 'housing_status=BG']"
+tabddpm,4,confidentialite,2.3620576799508792,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm_mn,0,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm_mn,0,fidelite,0.1848671771135859,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm_mn,0,realisme,0.3921063987894664,<= 0.65,True,
+tabddpm_mn,0,diversite,0.0,"< 1% doublons, aucune categorie absente",False,categories absentes : ['payment_type=AE']
+tabddpm_mn,0,confidentialite,2.3864551655205455,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm_mn,1,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm_mn,1,fidelite,0.18709734039032905,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm_mn,1,realisme,0.3657981275128671,<= 0.65,True,
+tabddpm_mn,1,diversite,0.0,"< 1% doublons, aucune categorie absente",True,
+tabddpm_mn,1,confidentialite,2.3709812324953274,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm_mn,2,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm_mn,2,fidelite,0.12801287658071075,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm_mn,2,realisme,0.3876477090548338,<= 0.65,True,
+tabddpm_mn,2,diversite,0.0,"< 1% doublons, aucune categorie absente",False,"categories absentes : ['payment_type=AE', 'housing_status=BF', 'housing_status=BG']"
+tabddpm_mn,2,confidentialite,2.3834998572878408,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm_mn,3,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm_mn,3,fidelite,0.18961598231241364,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm_mn,3,realisme,0.3728603109499222,<= 0.65,True,
+tabddpm_mn,3,diversite,0.0,"< 1% doublons, aucune categorie absente",False,categories absentes : ['housing_status=BG']
+tabddpm_mn,3,confidentialite,2.3740332463154403,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0
+tabddpm_mn,4,validite,1.0,= 100 %,True,0 lignes invalides
+tabddpm_mn,4,fidelite,0.16428241045441944,<= 1.5 x ecart reel-reel (0.313),True,reference reel-reel = 0.208
+tabddpm_mn,4,realisme,0.3903638026219046,<= 0.65,True,
+tabddpm_mn,4,diversite,0.0,"< 1% doublons, aucune categorie absente",False,categories absentes : ['housing_status=BG']
+tabddpm_mn,4,confidentialite,2.3562242643755194,>= DCR reel-reel (2.283) et zero copie,True,copies exactes : 0

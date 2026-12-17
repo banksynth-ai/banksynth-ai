@@ -50,3 +50,38 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
       - run: docker build -t banksynth-api .
+
+  generation-m2:
+    # M2 (J1): generators, TabDDPM, quality metrics, diffusion from scratch. Needs PyTorch and SDV,
+    # kept in a separate job so the M3 job stays light. CPU-only PyTorch wheel.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-j1.txt
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
+      - run: pip install -r requirements-j1.txt
+      - name: Tests M2 (fake BAF-like data, the real dataset is never in the repository)
+        run: python -m pytest -q tests/test_synthetic.py tests/test_split.py tests/test_metrics.py
+      - name: J1 pipeline check on fake data (detector baselines)
+        env:
+          PYTHONPATH: src
+        run: python scripts/run_baselines.py --fake --models hgb --seeds 0
+
+  console-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-audit --no-fund
+      - run: npm run build

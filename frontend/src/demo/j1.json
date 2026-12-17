@@ -1,0 +1,311 @@
+{
+ "source": "experiments/j1 (scripts/analyse_j1.py), measured",
+ "generators": [
+  {
+   "name": "Gaussian Copula",
+   "family": "Statistique",
+   "familyEn": "Statistical",
+   "realism": 0.993,
+   "gates": {
+    "fid": false,
+    "real": false,
+    "div": false,
+    "priv": true
+   },
+   "verdict": "REJETÉ",
+   "reason": "fidélité, réalisme, diversité",
+   "reasonEn": "fidelity, realism, diversity",
+   "hist": [
+    {
+     "bin": "0,0",
+     "real": 17.2,
+     "synth": 16.6
+    },
+    {
+     "bin": "0,1",
+     "real": 21.5,
+     "synth": 13.3
+    },
+    {
+     "bin": "0,2",
+     "real": 12.0,
+     "synth": 11.4
+    },
+    {
+     "bin": "0,3",
+     "real": 6.8,
+     "synth": 11.0
+    },
+    {
+     "bin": "0,4",
+     "real": 6.1,
+     "synth": 10.3
+    },
+    {
+     "bin": "0,5",
+     "real": 6.4,
+     "synth": 8.7
+    },
+    {
+     "bin": "0,6",
+     "real": 5.8,
+     "synth": 8.3
+    },
+    {
+     "bin": "0,7",
+     "real": 9.4,
+     "synth": 7.6
+    },
+    {
+     "bin": "0,8",
+     "real": 10.1,
+     "synth": 6.7
+    },
+    {
+     "bin": "0,9",
+     "real": 4.7,
+     "synth": 5.9
+    }
+   ]
+  },
+  {
+   "name": "CTGAN",
+   "family": "GAN",
+   "familyEn": "GAN",
+   "realism": 0.98,
+   "gates": {
+    "fid": false,
+    "real": false,
+    "div": true,
+    "priv": true
+   },
+   "verdict": "REJETÉ",
+   "reason": "fidélité, réalisme",
+   "reasonEn": "fidelity, realism",
+   "hist": [
+    {
+     "bin": "0,0",
+     "real": 17.2,
+     "synth": 12.4
+    },
+    {
+     "bin": "0,1",
+     "real": 21.5,
+     "synth": 19.0
+    },
+    {
+     "bin": "0,2",
+     "real": 12.0,
+     "synth": 12.9
+    },
+    {
+     "bin": "0,3",
+     "real": 6.8,
+     "synth": 6.8
+    },
+    {
+     "bin": "0,4",
+     "real": 6.1,
+     "synth": 4.7
+    },
+    {
+     "bin": "0,5",
+     "real": 6.4,
+     "synth": 5.6
+    },
+    {
+     "bin": "0,6",
+     "real": 5.8,
+     "synth": 6.6
+    },
+    {
+     "bin": "0,7",
+     "real": 9.4,
+     "synth": 11.4
+    },
+    {
+     "bin": "0,8",
+     "real": 10.1,
+     "synth": 13.7
+    },
+    {
+     "bin": "0,9",
+     "real": 4.7,
+     "synth": 7.0
+    }
+   ]
+  },
+  {
+   "name": "TVAE",
+   "family": "VAE",
+   "familyEn": "VAE",
+   "realism": 0.993,
+   "gates": {
+    "fid": false,
+    "real": false,
+    "div": false,
+    "priv": false
+   },
+   "verdict": "REJETÉ",
+   "reason": "fidélité, réalisme, diversité, confidentialité",
+   "reasonEn": "fidelity, realism, diversity, privacy",
+   "hist": [
+    {
+     "bin": "0,0",
+     "real": 17.2,
+     "synth": 34.7
+    },
+    {
+     "bin": "0,1",
+     "real": 21.5,
+     "synth": 27.3
+    },
+    {
+     "bin": "0,2",
+     "real": 12.0,
+     "synth": 4.4
+    },
+    {
+     "bin": "0,3",
+     "real": 6.8,
+     "synth": 1.0
+    },
+    {
+     "bin": "0,4",
+     "real": 6.1,
+     "synth": 1.8
+    },
+    {
+     "bin": "0,5",
+     "real": 6.4,
+     "synth": 1.4
+    },
+    {
+     "bin": "0,6",
+     "real": 5.8,
+     "synth": 1.4
+    },
+    {
+     "bin": "0,7",
+     "real": 9.4,
+     "synth": 8.5
+    },
+    {
+     "bin": "0,8",
+     "real": 10.1,
+     "synth": 12.7
+    },
+    {
+     "bin": "0,9",
+     "real": 4.7,
+     "synth": 6.7
+    }
+   ]
+  },
+  {
+   "name": "TabDDPM",
+   "family": "Diffusion",
+   "familyEn": "Diffusion",
+   "realism": 0.382,
+   "gates": {
+    "fid": true,
+    "real": true,
+    "div": false,
+    "priv": true
+   },
+   "verdict": "REJETÉ",
+   "reason": "diversité",
+   "reasonEn": "diversity",
+   "hist": [
+    {
+     "bin": "0,0",
+     "real": 17.2,
+     "synth": 15.5
+    },
+    {
+     "bin": "0,1",
+     "real": 21.5,
+     "synth": 22.5
+    },
+    {
+     "bin": "0,2",
+     "real": 12.0,
+     "synth": 12.7
+    },
+    {
+     "bin": "0,3",
+     "real": 6.8,
+     "synth": 7.3
+    },
+    {
+     "bin": "0,4",
+     "real": 6.1,
+     "synth": 6.1
+    },
+    {
+     "bin": "0,5",
+     "real": 6.4,
+     "synth": 6.8
+    },
+    {
+     "bin": "0,6",
+     "real": 5.8,
+     "synth": 5.9
+    },
+    {
+     "bin": "0,7",
+     "real": 9.4,
+     "synth": 9.7
+    },
+    {
+     "bin": "0,8",
+     "real": 10.1,
+     "synth": 10.0
+    },
+    {
+     "bin": "0,9",
+     "real": 4.7,
+     "synth": 3.4
+    }
+   ]
+  }
+ ],
+ "j1Results": [
+  {
+   "strategy": "E1a · aucun",
+   "recall": 54.9,
+   "sd": 0.4
+  },
+  {
+   "strategy": "E1b · pondération",
+   "recall": 51.9,
+   "sd": 0.4
+  },
+  {
+   "strategy": "E2 · SMOTE-NC",
+   "recall": 52.5,
+   "sd": 0.8
+  },
+  {
+   "strategy": "E3 · Gaussian Copula",
+   "recall": 52.3,
+   "sd": 0.5
+  },
+  {
+   "strategy": "E3 · CTGAN",
+   "recall": 49.3,
+   "sd": 1.8
+  },
+  {
+   "strategy": "E3 · TVAE",
+   "recall": 50.8,
+   "sd": 0.6
+  },
+  {
+   "strategy": "E3 · TabDDPM",
+   "recall": 51.8,
+   "sd": 1.3
+  }
+ ],
+ "realVsRealC2st": 0.854
+}
