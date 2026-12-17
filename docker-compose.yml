@@ -32,10 +32,13 @@ services:
       BANKSYNTH_OLLAMA_URL: ${BANKSYNTH_OLLAMA_URL:-http://host.docker.internal:11434}
       # Autorise POST /ops/panne pendant la démonstration
       BANKSYNTH_SIMULATION: ${BANKSYNTH_SIMULATION:-true}
+      # Quality gates de M1. Sans Base.csv dans ce dossier, le verdict est « non_evalue ».
+      BANKSYNTH_GATES: ${BANKSYNTH_GATES:-banksynth.ops.gates_m1:GatesM1}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - synthetique:/app/data/synthetic
+      - ${BANKSYNTH_DOSSIER_DONNEES:-./data/raw}:/app/data/raw:ro
     ports:
       - "127.0.0.1:${PORT_API:-8000}:8000"
     depends_on:
