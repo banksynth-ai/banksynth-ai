@@ -284,7 +284,7 @@ def main() -> int:
            md_table(cost.drop(columns=["_s", "_gain", "_g", "_e"])), ""]
 
     # ---------- figures ----------
-    fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
     shown = [s for s in strategies if s[0] != "E4"]
     for ax, metric, title in [(axes[0], "pr_auc", "PR-AUC"), (axes[1], "recall_at_5fpr", "Recall at 5 % FPR")]:
         names = [f"{e} · {LABEL[g]}" + (f" ×{r:g}" if e in ("E2", "E3") else "") for e, g, r in shown]
@@ -294,7 +294,7 @@ def main() -> int:
         ax.axvline(runs_of(*best)[metric].mean(), color="k", ls="--", lw=1, label="best baseline (validation)")
         pad = max(3 * max(sds), 0.01)
         ax.set_xlim(max(0, min(means) - pad), max(means) + pad)
-        ax.set_title(f"{title}, test month 7 (mean ± sd, {n_seeds} seeds)")
+        ax.set_title(f"{title} — test month 7\n(mean ± sd, {n_seeds} seeds)", fontsize=10)
         ax.invert_yaxis()
         ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -314,16 +314,21 @@ def main() -> int:
     fig.tight_layout()
     fig.savefig(fig_dir / "j1_ratio_ablation.png", dpi=130)
 
-    fig, ax = plt.subplots(figsize=(7, 4.4))
-    qq = q.groupby("generator", sort=False)[["ks_mean", "c2st_auc"]].mean()
-    for g, r in qq.iterrows():
-        ax.scatter(r.c2st_auc, r.ks_mean, s=120, color=COLOR[g], label=LABEL[g], edgecolor="k")
-    ax.axvline(cfg["gates"]["max_c2st_auc"], color="k", ls=":", lw=1)
-    ax.axhline(cfg["gates"]["max_ks_mean"], color="k", ls=":", lw=1)
-    ax.set_xlabel("C2ST AUC (0.5 = indistinguishable from real frauds)")
-    ax.set_ylabel("mean KS over numeric columns (lower = closer)")
-    ax.set_title("Synthetic fraud quality — dotted lines = gates; accepted = lower-left")
-    ax.legend(fontsize=8)
+    fig, ax = plt.subplots(figsize=(7.5, 4.6))
+    real_fid = m1.fidelity(va_fr, tr_fr, va_fr).value
+    real_auc = m1.realism(va_fr, tr_fr).value
+    for g in done.generator.unique():
+        d = done[done.generator == g]
+        ax.scatter(d[d.gate == "realisme"].value.mean(), d[d.gate == "fidelite"].value.mean(), s=130,
+                   color=COLOR[g], label=LABEL[g], edgecolor="k", zorder=3)
+    ax.scatter(real_auc, real_fid, s=160, marker="*", color="k", label="real frauds, month 6 (reference)", zorder=3)
+    lim = float(done[done.gate == "fidelite"].threshold.iloc[0].split("(")[-1].rstrip(")"))
+    ax.axvline(0.65, color="k", ls=":", lw=1)
+    ax.axhline(lim, color="k", ls=":", lw=1)
+    ax.set_xlabel("realism: AUC of a real-vs-synthetic classifier (M1 gate ≤ 0.65)")
+    ax.set_ylabel("fidelity gap (M1 gate ≤ 1.5 × real-real)")
+    ax.set_title("Official quality gates (M1) — accepted area = lower-left")
+    ax.legend(fontsize=7, loc="center left")
     fig.tight_layout()
     fig.savefig(fig_dir / "j1_quality.png", dpi=130)
 
@@ -383,7 +388,7 @@ def main() -> int:
             syn_h = np.histogram(sy.name_email_similarity, bins)[0] / len(sy) * 100
             failed = [k for k, v in gate_detail[g].items() if not v]
             gens_out.append({"name": LABEL[g], "family": f_fr, "familyEn": f_en,
-                             "realism": round(float(q[q.generator == g].c2st_auc.mean()), 3),
+                             "realism": round(float(done[(done.generator == g) & (done.gate == "realisme")].value.mean()), 3),
                              "gates": {"fid": gate_detail[g]["fidelity"], "real": gate_detail[g]["realism"],
                                        "div": gate_detail[g]["diversity"], "priv": gate_detail[g]["privacy"]},
                              "verdict": "ACCEPTÉ" if gate_ok[g] else "REJETÉ",
@@ -397,7 +402,7 @@ def main() -> int:
             res_out.append({"strategy": name, "recall": round(100 * d.recall_at_5fpr.mean(), 1),
                             "sd": round(100 * float(np.nan_to_num(d.recall_at_5fpr.std(ddof=1))), 1)})
         front = {"source": "experiments/j1 (scripts/analyse_j1.py), measured", "generators": gens_out,
-                 "j1Results": res_out, "realVsRealC2st": round(float(ref["c2st_auc"]), 3)}
+                 "j1Results": res_out, "realVsRealC2st": round(float(real_auc), 3)}
         (resolve("frontend/src/demo/j1.json")).write_text(json.dumps(front, indent=1, ensure_ascii=False), encoding="utf-8")
 
     (out / "summary.md").write_text("\n".join(md), encoding="utf-8")

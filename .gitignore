@@ -61,6 +61,6 @@ experiments/factice/
 
 # M2 (J1 generators): raw test scores and quick pipeline checks (data/synthetic/ is ignored above)
 experiments/j1_quick/
-experiments/j1/scores/
+experiments/j1/scores
 experiments/j1_own_tuning/scores/
 assets/j1_quick/
