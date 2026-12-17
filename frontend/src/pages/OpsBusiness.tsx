@@ -35,8 +35,12 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
     const net = gross - review + fraud, total = p.setup + p.run;
     return { gross, review, fraud, net, total, roi: ((net - total) / total) * 100, payback: net - p.run > 0 ? (p.setup / (net - p.run)) * 12 : null };
   }, [p]);
-  const perHour = 1_293_000 / 8760;
-  const cost = { open: perHour * 0.011 * 500, closed: perHour * 0.989 * 0.2 * 300, degraded: 0.4 * perHour * 0.011 * 500 + perHour * 0.1 * (10 / 60) * 45 };
+  // Coût d'une heure de panne, méthode M1 (docs/m1/continuite.md), avec les valeurs mesurées :
+  // 1 000 000 de demandes sur 8 mois, 1,103 % de fraudes, règles de secours (M3, mois 6)
+  // qui retrouvent 44,5 % des fraudes en revoyant 9,3 % des demandes. 500 €, 300 €, 20 % et 45 €/h restent des hypothèses.
+  const perHour = 1_000_000 / (8 * 730), fraudRate = 0.01103;
+  const rules = { recall: 0.44482758620689655, reviewed: 0.09266141557577103 }; // experiments/m3/regles_secours.json
+  const cost = { open: perHour * fraudRate * 500, closed: perHour * (1 - fraudRate) * 0.2 * 300, degraded: (1 - rules.recall) * perHour * fraudRate * 500 + perHour * rules.reviewed * (10 / 60) * 45 };
 
   const { can } = useAuth();
   const flip = (k: keyof Outage) => async (v: boolean) => {
@@ -134,7 +138,7 @@ export default function OpsBusiness({ outage, setOutage, mode = "business" }: { 
               <div key={x.l} className="card" style={{ padding: 20, background: "var(--surface-2)" }}>
                 <p className="muted t-sm">{x.l}</p>
                 <div style={{ fontSize: 30, fontWeight: 600, marginTop: 4 }}><CountUp value={Math.round(x.v)} suffix=" €" /></div>
-                <Badge tone={x.tn as "error"}>{t("par heure de panne · hypothèse", "per hour of outage · assumption")}</Badge>
+                <Badge tone={x.tn as "error"}>{t("par heure de panne · calculé", "per hour of outage · calculated")}</Badge>
               </div>
             ))}
           </div>}
