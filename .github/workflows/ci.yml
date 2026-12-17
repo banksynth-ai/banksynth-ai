@@ -68,6 +68,8 @@ jobs:
       - name: Tests M2 (fake BAF-like data, the real dataset is never in the repository)
         run: python -m pytest -q tests/test_synthetic.py tests/test_split.py tests/test_metrics.py
       - name: J1 pipeline check on fake data (detector baselines)
+        env:
+          PYTHONPATH: src
         run: python scripts/run_baselines.py --fake --models hgb --seeds 0
 
   console-build:
