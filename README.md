@@ -277,6 +277,18 @@ On Windows: `lancer_benchmark_llm.bat` runs steps 1 to 3 and the agent evaluatio
 
 The data pipeline and the J1 baselines need the dataset and `pip install -r requirements.txt`.
 
+### Running the application on the real BAF data
+
+1. Download `Base.csv` from Kaggle ("Bank Account Fraud Dataset Suite (NeurIPS 2022)", licence CC BY-NC-SA 4.0) and put it in `data/raw/`. It is never committed.
+2. Start Docker Desktop, then `lancer_app.bat` (Windows) or `docker compose --profile interface up --build`. PostgreSQL, the API, the console and the Mailpit test inbox start.
+3. Send real month-6 applications through the detector, as a production stream:
+   `python scripts/m3_rejouer_flux.py --donnees data/raw/Base.csv --mois 6 --n 2000`
+   Every application above the threshold becomes an alert in PostgreSQL, with its SHAP top 5.
+4. Sign in on http://localhost:8080 (demo accounts on the sign-in page). The Alerts page lists these real alerts; "Explain" calls the cascade on the local models (Ollama with `qwen2.5:1.5b` and `mistral:7b`).
+5. E-mails (reset link, invitation, complaint, escalation) land in Mailpit, http://localhost:8025. To deliver them to real inboxes, fill `BANKSYNTH_SMTP_*` in `.env` (see "Accounts, e-mails and database").
+
+If port 5432 is taken on the machine, set `PORT_POSTGRES=5433` in `.env`.
+
 ## Repository structure
 
 ```text
@@ -314,15 +326,18 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 
 ## Status and roadmap
 
-| Block | Status |
-|---|---|
-| Temporal split, metrics, baselines (code and tests) | ✅ done |
-| LLM cascade, verifier, benchmark harness | ✅ done (40 unit tests with the agent) |
-| Analyst console, 8 pages, light and dark themes | ✅ done · connected to the API with `VITE_DEMO=false` (alerts, explanations, decisions) |
-| J2 benchmark on local models | ✅ 5 of 5 strategies measured · H2 decision written |
-| Conversational agent with restricted tools | ✅ code, tests and evaluation (0 forbidden action executed; tool calling weak with Mistral 7B) |
-| Detector (LightGBM, SHAP, fairness), FastAPI, PostgreSQL, monitoring, degraded mode | ✅ done (M3) · see [README_M3.md](README_M3.md) |
-| Synthetic generators, quality gates, J1 results | 🔧 in progress (M1, M2) |
+State of the shared repository on 17 December 2026 (all tests pass: `python -m pytest -q`).
+
+| Block | Owner | Status |
+|---|---|---|
+| EDA on the real BAF data, temporal split, quality gates (validity, fidelity, realism, diversity, privacy, utility, equity), business and ROI notes, continuity plan | M1 | ✅ in `main` (PR #2 and #3) · `docs/m1/` |
+| Extended test set from real month-6 alerts (`tests/cases_extended.json`) | M1 | 🔧 23 of 30 cases; team decision pending on how to reach 12 "usual" cases (keep the 0.95 rule and use the API detector) · format aligned with the M4 benchmark |
+| Synthetic generators (SMOTE-NC, Gaussian Copula, CTGAN, TVAE, TabDDPM), ablations, J1 experiments E1 to E4 | M2 | ⏳ announced by M2, not yet pushed to this repository |
+| Detector (LightGBM, SHAP, fairness by age), FastAPI, PostgreSQL, Docker, CI, monitoring and degraded mode, M1 gates on `/generate`, LLM latency measurement | M3 | ✅ in `main` · see [README_M3.md](README_M3.md) · VPS deployment in progress |
+| LLM cascade, verifier, J2 benchmark (5 of 5 strategies, H2 decision), CodeCarbon | M4 | ✅ in `main` |
+| Conversational agent with restricted tools and its evaluation | M4 | ✅ 0 forbidden action executed; tool calling weak with Mistral 7B |
+| Web console: home page, 4 roles, alerts, assistant, benchmark, operations, audit | M4 | ✅ connected to the API (`VITE_DEMO=false`) |
+| Staff workspace: accounts, e-mails, complaints, escalations, announcements, notifications in PostgreSQL | M4 | ✅ tests in `tests/test_m4_espace.py` |
 
 ## Team and roles
 
@@ -333,7 +348,7 @@ Four roles, each with a technical part and a share of the business questions ask
 | **M1 · Data, quality and business** | Exploratory analysis, temporal split, quality gates for synthetic data, extended test set, framing note and ROI, continuity plan | EDA notebook, `validate_synthetic.py`, 30 extended cases, business and continuity notes |
 | **M2 · Diffusion and experiments** | Diffusion from scratch on two variables, Gaussian Copula, CTGAN, TVAE, TabDDPM, ablations, experiments E3 (augmentation) and E4 (train on synthetic, test on real) | Generators, synthetic sets, ablation and J1 results, decision on H1 |
 | **M3 · Detection, API, database and infrastructure** | LightGBM with class weights and SMOTE over 5 seeds, SHAP and fairness by age, FastAPI (`/score`, `/explain`, `/health`, `/metrics`), PostgreSQL with Docker Compose, monitoring and degraded mode, deployment of Ollama on an OVHcloud VPS | Detector and alerts, API, database, monitoring, deployment procedure |
-| **M4 · LLM assistant, agent and interface** (me) | Live cascade with real models, five-strategy benchmark on 30 cases, CodeCarbon, conversational agent with restricted tools, React web app | `src/banksynth/explain/`, `scripts/run_llm_benchmark.py`, `scripts/run_agent_eval.py`, `frontend/`, decision on H2 |
+| **M4 · LLM assistant, agent and interface** | Live cascade with real models, five-strategy benchmark on 30 cases, CodeCarbon, conversational agent with restricted tools, React web app | `src/banksynth/explain/`, `scripts/run_llm_benchmark.py`, `scripts/run_agent_eval.py`, `frontend/`, decision on H2 |
 
 How the work flows between roles:
 
@@ -347,7 +362,7 @@ flowchart LR
     M2 -->|J1 results| M4
 ```
 
-What I built in this repository: the cascade (`precheck`, prompts, Ollama client, verifier), the J2 benchmark and its energy measurement, the 30 test cases generator, the conversational agent and its evaluation, the React application, and the tests that cover them.
+M4's part of this repository: the cascade (`precheck`, prompts, Ollama client, verifier), the J2 benchmark and its energy measurement, the 30 test cases generator, the conversational agent and its evaluation, the React application, and the tests that cover them.
 
 <div align="center">
 <sub>Academic prototype on public data. Not intended for production banking use.</sub>

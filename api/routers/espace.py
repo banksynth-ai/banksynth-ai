@@ -22,6 +22,7 @@ from sqlalchemy import or_, select, update
 from api.espace_deps import (
     MessagerieDep,
     Moi,
+    RouteValidee,
     SessionEspace,
     exiger,
     iso,
@@ -41,7 +42,7 @@ from banksynth.espace.tables import (
     Utilisateur,
 )
 
-router = APIRouter(tags=["espace"])
+router = APIRouter(tags=["espace"], route_class=RouteValidee)
 
 Metier = Annotated[Utilisateur, Depends(exiger("analyst", "supervisor", "auditor"))]
 Acteur = Annotated[Utilisateur, Depends(exiger("analyst", "supervisor"))]

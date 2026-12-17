@@ -11,7 +11,10 @@ import logging
 import re
 import uuid
 from contextvars import ContextVar
-from datetime import UTC, datetime
+from datetime import datetime, timezone
+
+UTC = timezone.utc  # datetime.UTC n'existe qu'à partir de Python 3.11 (le projet accepte 3.10)
+
 
 requete_id: ContextVar[str | None] = ContextVar("requete_id", default=None)
 _FORMAT_ID = re.compile(r"[\w.-]{1,64}")

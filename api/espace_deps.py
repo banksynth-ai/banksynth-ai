@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
-from fastapi import Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request, Response
+from fastapi.routing import APIRoute
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from banksynth.espace.amorce import amorcer
 from banksynth.espace.courriel import Messagerie
@@ -62,10 +64,42 @@ def _initialiser(etat) -> None:
 def obtenir_session(request: Request) -> Iterator[Session]:
     try:
         _preparer(request)
-        with request.app.state.services.sessions.begin() as session:
-            yield session
+        session = request.app.state.services.sessions()
     except OperationalError as erreur:
         raise HTTPException(503, "Base de données indisponible") from erreur
+    request.state.session_espace = session
+    try:
+        yield session
+        session.commit()
+    except OperationalError as erreur:
+        session.rollback()
+        raise HTTPException(503, "Base de données indisponible") from erreur
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+class RouteValidee(APIRoute):
+    """Valide la transaction AVANT d'envoyer la réponse.
+
+    Selon la version de FastAPI, la fin d'une dépendance `yield` peut s'exécuter après l'envoi de la
+    réponse. Sur PostgreSQL, le navigateur recevait alors son jeton de session avant qu'il soit
+    enregistré : les requêtes suivantes étaient refusées (401) et l'utilisateur déconnecté.
+    """
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        traiter = super().get_route_handler()
+
+        async def traiter_puis_valider(request: Request) -> Response:
+            reponse = await traiter(request)
+            session = getattr(request.state, "session_espace", None)
+            if session is not None and reponse.status_code < 500:
+                await run_in_threadpool(session.commit)
+            return reponse
+
+        return traiter_puis_valider
 
 
 SessionEspace = Annotated[Session, Depends(obtenir_session)]
