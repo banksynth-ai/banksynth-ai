@@ -5,7 +5,7 @@ import { Camera, KeyRound, Save, ScrollText, Trash2 } from "lucide-react";
 import { ACTIONS, PAGES, passwordChecks, ROLES, useAuth } from "../auth";
 import type { Action, Page as PageKey } from "../auth";
 import { Avatar, Badge, ButtonGroup, Card, Empty, Page, PageHead } from "../components/ui";
-import { useApp } from "../state";
+import { useApp, logLocal } from "../state";
 import type { Lang } from "../state";
 import { PasswordChecklist } from "./Auth";
 
@@ -50,7 +50,7 @@ export default function Profile({ theme, setTheme }: { theme: "light" | "dark"; 
     if (nw !== conf) return toast({ tone: "error", title: t("Les mots de passe ne correspondent pas", "Passwords do not match") });
     if (!(await changePassword(cur, nw))) return toast({ tone: "error", title: t("Mot de passe actuel incorrect", "Current password is wrong") });
     setCur(""); setNw(""); setConf("");
-    log({ action: t("mot de passe changé", "password changed"), target: user.email, status: "ok" });
+    logLocal({ action: t("mot de passe changé", "password changed"), target: user.email, status: "ok" });
     toast({ tone: "success", title: t("Mot de passe mis à jour", "Password updated") });
   };
 

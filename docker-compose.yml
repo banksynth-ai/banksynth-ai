@@ -34,6 +34,13 @@ services:
       BANKSYNTH_SIMULATION: ${BANKSYNTH_SIMULATION:-true}
       # Quality gates de M1. Sans Base.csv dans ce dossier, le verdict est « non_evalue ».
       BANKSYNTH_GATES: ${BANKSYNTH_GATES:-banksynth.ops.gates_m1:GatesM1}
+      # Emails de l'espace collaborateurs (M4) : Mailpit par défaut, Gmail si réglé dans .env
+      BANKSYNTH_SMTP_HOST: ${BANKSYNTH_SMTP_HOST:-mailpit}
+      BANKSYNTH_SMTP_PORT: ${BANKSYNTH_SMTP_PORT:-1025}
+      BANKSYNTH_SMTP_USER: ${BANKSYNTH_SMTP_USER:-}
+      BANKSYNTH_SMTP_PASSWORD: ${BANKSYNTH_SMTP_PASSWORD:-}
+      BANKSYNTH_SMTP_FROM: ${BANKSYNTH_SMTP_FROM:-BankSynth AI <no-reply@banksynth.local>}
+      BANKSYNTH_APP_URL: ${BANKSYNTH_APP_URL:-http://localhost:8501}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -44,6 +51,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Boîte mail de test : reçoit tous les emails de la plateforme, lisibles sur http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${PORT_MAILPIT:-8025}:8025"
+      # SMTP ouvert sur la machine aussi : lancer_app.bat (API hors Docker) envoie ici
+      - "127.0.0.1:${PORT_MAILPIT_SMTP:-1025}:1025"
     restart: unless-stopped
 
   # pg_dump au démarrage puis toutes les 24 h, 7 sauvegardes gardées dans ./sauvegardes
@@ -65,12 +81,12 @@ services:
 
   # Console React de M4 (frontend/). nginx relaie /api/* vers le service api.
   # Démarrage : docker compose --profile interface up --build
-  # VITE_DEMO=true (défaut) : données de démonstration intégrées ; false : appelle l'API.
+  # VITE_DEMO=false (défaut) : la console appelle l'API (comptes, emails, base) ; true : démo sans serveur.
   interface:
     build:
       context: ./frontend
       args:
-        VITE_DEMO: ${VITE_DEMO:-true}
+        VITE_DEMO: ${VITE_DEMO:-false}
     profiles: ["interface"]
     ports:
       - "127.0.0.1:${PORT_INTERFACE:-8501}:80"

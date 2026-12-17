@@ -1,4 +1,6 @@
-// Customer complaints (réclamations): a customer contests a block. Full CRUD for the supervisor, read-only for the auditor.
+// Customer complaints (réclamations): a customer contests a decision on their file.
+// Analyst: records the complaint and completes it. Supervisor: assigns, decides, deletes. Auditor: reads.
+// The administrator (IT) never sees customer files.
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MessageSquareWarning, Pencil, Plus, Search, Trash2, X } from "lucide-react";
@@ -6,7 +8,7 @@ import { useAuth } from "../auth";
 import { Badge, ButtonGroup, Card, CountUp, Empty, FeaturedIcon, Page, PageHead } from "../components/ui";
 import type { Tone } from "../components/ui";
 import { alerts } from "../demo/data";
-import { useApp } from "../state";
+import { useApp, logLocal, notifyLocal } from "../state";
 import { fmtDate, SEED_COMPLAINTS, useCollection } from "../store";
 import type { Complaint, ComplaintStatus } from "../store";
 import { ConfirmModal } from "./Admin";
@@ -20,12 +22,14 @@ export const STATUS: Record<ComplaintStatus, { fr: string; en: string; tone: Ton
 const CHANNEL: Record<Complaint["channel"], [string, string]> = { agence: ["Agence", "Branch"], telephone: ["Téléphone", "Phone"], appli: ["Appli client", "Customer app"], courrier: ["Courrier", "Letter"] };
 
 type Draft = Omit<Complaint, "id" | "createdAt" | "updatedAt">;
-const EMPTY: Draft = { alertId: "T01", customer: "", channel: "telephone", reason: "", status: "nouvelle", owner: "", due: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) };
+const EMPTY: Draft = { alertId: "T01", customer: "", channel: "telephone", reason: "", status: "nouvelle", owner: "—", due: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) };
 
-function ComplaintForm({ initial, onClose, onSave }: { initial: Draft; onClose: () => void; onSave: (d: Draft) => void }) {
+function ComplaintForm({ initial, full, onClose, onSave }: { initial: Draft; full: boolean; onClose: () => void; onSave: (d: Draft) => void }) {
   const { t, lang } = useApp();
+  const { directory } = useAuth();
+  const owners = directory.filter((c) => c.role === "supervisor" || c.role === "analyst");
   const [d, setD] = useState<Draft>(initial);
-  const ok = d.customer.trim().length > 2 && d.reason.trim().length > 5;
+  const ok = d.customer.trim().length > 2 && d.reason.trim().length > 5 && d.alertId.length > 0;
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   return (
     <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -34,13 +38,20 @@ function ComplaintForm({ initial, onClose, onSave }: { initial: Draft; onClose: 
         <div className="row" style={{ justifyContent: "space-between" }}><h2>{initial.customer ? t("Modifier la réclamation", "Edit complaint") : t("Nouvelle réclamation", "New complaint")}</h2><button type="button" className="btn ghost icon sm" onClick={onClose} aria-label={t("Fermer", "Close")}><X size={18} /></button></div>
         <div className="form-grid" style={{ marginTop: 16 }}>
           <label><span className="auth-label">{t("Client ou demande", "Customer or application")}</span><span className="input"><input value={d.customer} onChange={(e) => set("customer", e.target.value)} placeholder="Client · demande D-48213" autoFocus /></span></label>
-          <label><span className="auth-label">{t("Alerte liée", "Linked alert")}</span><select className="select" value={d.alertId} onChange={(e) => set("alertId", e.target.value)}>{alerts.map((a) => <option key={a.case_id} value={a.case_id}>{a.case_id} · {t("score", "score")} {a.score.toFixed(2)}</option>)}</select></label>
+          <label><span className="auth-label">{t("Alerte liée", "Linked alert")}</span><span className="input"><input list="rcl-alerts" value={d.alertId} onChange={(e) => set("alertId", e.target.value.trim())} placeholder="T05" /></span><datalist id="rcl-alerts">{alerts.map((a) => <option key={a.case_id} value={a.case_id}>{t("score", "score")} {a.score.toFixed(2)}</option>)}</datalist></label>
           <label><span className="auth-label">{t("Canal", "Channel")}</span><select className="select" value={d.channel} onChange={(e) => set("channel", e.target.value as Draft["channel"])}>{(Object.keys(CHANNEL) as Draft["channel"][]).map((c) => <option key={c} value={c}>{CHANNEL[c][lang === "fr" ? 0 : 1]}</option>)}</select></label>
           <label><span className="auth-label">{t("Échéance", "Due date")}</span><span className="input"><input type="date" value={d.due} onChange={(e) => set("due", e.target.value)} /></span></label>
           <label style={{ gridColumn: "1 / -1" }}><span className="auth-label">{t("Motif de la contestation", "Reason")}</span><textarea className="textarea" rows={3} value={d.reason} onChange={(e) => set("reason", e.target.value)} /></label>
-          <label><span className="auth-label">{t("Statut", "Status")}</span><select className="select" value={d.status} onChange={(e) => set("status", e.target.value as ComplaintStatus)}>{(Object.keys(STATUS) as ComplaintStatus[]).map((s) => <option key={s} value={s}>{STATUS[s][lang]}</option>)}</select></label>
-          <label><span className="auth-label">{t("Responsable", "Owner")}</span><span className="input"><input value={d.owner} onChange={(e) => set("owner", e.target.value)} /></span></label>
-          {(d.status === "acceptee" || d.status === "rejetee") && <label style={{ gridColumn: "1 / -1" }}><span className="auth-label">{t("Décision motivée", "Reasoned decision")}</span><textarea className="textarea" rows={2} value={d.resolution ?? ""} onChange={(e) => set("resolution", e.target.value)} /></label>}
+          {full && <>
+            <label><span className="auth-label">{t("Statut", "Status")}</span><select className="select" value={d.status} onChange={(e) => set("status", e.target.value as ComplaintStatus)}>{(Object.keys(STATUS) as ComplaintStatus[]).map((s) => <option key={s} value={s}>{STATUS[s][lang]}</option>)}</select></label>
+            <label><span className="auth-label">{t("Responsable (reçoit un email)", "Owner (gets an email)")}</span><select className="select" value={d.owner} onChange={(e) => set("owner", e.target.value)}>
+              <option value="—">{t("Non attribuée", "Unassigned")}</option>
+              {owners.map((o) => <option key={o.id} value={o.name}>{o.name} · {o.role === "supervisor" ? t("superviseur", "supervisor") : t("analyste", "analyst")}</option>)}
+              {d.owner && d.owner !== "—" && !owners.some((o) => o.name === d.owner) && <option value={d.owner}>{d.owner}</option>}
+            </select></label>
+          </>}
+          {!full && <p className="t-sm muted" style={{ gridColumn: "1 / -1" }}>{t("Le superviseur reçoit votre réclamation par email, l'attribue et rend la décision. Vous serez prévenue de la réponse.", "The supervisor gets your complaint by email, assigns it and decides. You will be told the answer.")}</p>}
+          {full && (d.status === "acceptee" || d.status === "rejetee") && <label style={{ gridColumn: "1 / -1" }}><span className="auth-label">{t("Décision motivée", "Reasoned decision")}</span><textarea className="textarea" rows={2} value={d.resolution ?? ""} onChange={(e) => set("resolution", e.target.value)} /></label>}
         </div>
         <button className="btn primary" style={{ width: "100%", marginTop: 20 }} disabled={!ok}>{t("Enregistrer", "Save")}</button>
       </motion.form>
@@ -49,9 +60,11 @@ function ComplaintForm({ initial, onClose, onSave }: { initial: Draft; onClose: 
 }
 
 export default function Complaints() {
-  const { t, lang, log, toast, notify, me } = useApp();
-  const { can } = useAuth();
+  const { t, lang, toast, me } = useApp();
+  const { can, user } = useAuth();
   const edit = can("block");
+  const analyst = user?.role === "analyst";
+  const mine = (c: Complaint) => c.createdBy === user?.id || c.owner === me.name;
   const { items, create, update, remove } = useCollection<Complaint>("bs-complaints", SEED_COMPLAINTS);
   const [f, setF] = useState<"all" | ComplaintStatus>("all");
   const [q, setQ] = useState("");
@@ -62,8 +75,8 @@ export default function Complaints() {
 
   return (
     <Page>
-      <PageHead title={t("Réclamations clients", "Customer complaints")} description={t("Un client conteste une décision prise sur son dossier. Le superviseur réexamine l'alerte et l'explication, puis motive sa réponse.", "A customer contests a decision on their file. The supervisor re-examines the alert and its explanation, then gives a reasoned answer.")}
-        actions={edit ? <button className="btn primary" onClick={() => setForm("new")}><Plus size={18} />{t("Nouvelle réclamation", "New complaint")}</button> : <Badge tone="warning" dot>{t("Lecture seule", "Read-only")}</Badge>} />
+      <PageHead title={t("Réclamations clients", "Customer complaints")} description={analyst ? t("Un client appelle ou passe en agence pour contester une décision : enregistrez sa réclamation, elle part au superviseur par email. Vous voyez ici vos réclamations et celles qui vous sont attribuées.", "A customer contests a decision: record the complaint, it goes to the supervisor by email. You see your complaints and those assigned to you.") : t("Un client conteste une décision prise sur son dossier. Le superviseur réexamine l'alerte et l'explication, puis motive sa réponse.", "A customer contests a decision on their file. The supervisor re-examines the alert and its explanation, then gives a reasoned answer.")}
+        actions={edit || analyst ? <button className="btn primary" onClick={() => setForm("new")}><Plus size={18} />{t("Nouvelle réclamation", "New complaint")}</button> : <Badge tone="warning" dot>{t("Lecture seule", "Read-only")}</Badge>} />
       <div className="grid g-4 mb">
         {[[t("Ouvertes", "Open"), items.filter((c) => c.status === "nouvelle" || c.status === "en_cours").length, "warning"], [t("En retard", "Overdue"), late, "error"], [t("Acceptées", "Upheld"), items.filter((c) => c.status === "acceptee").length, "success"], [t("Rejetées", "Rejected"), items.filter((c) => c.status === "rejetee").length, "gray"]].map(([l, v, tone]) => (
           <Card key={l as string}><div className="metric"><div className="metric-top" style={{ justifyContent: "flex-start", gap: 12 }}><FeaturedIcon icon={MessageSquareWarning} tone={tone as "warning"} /><span className="muted t-sm">{l}</span></div><div className="metric-value"><CountUp value={v as number} /></div></div></Card>
@@ -76,7 +89,7 @@ export default function Complaints() {
         </div>
         {rows.length === 0 ? <Empty icon={MessageSquareWarning} title={t("Aucune réclamation", "No complaints")} text={t("Aucune réclamation ne correspond à ce filtre.", "No complaint matches this filter.")} /> : (
           <div className="table-wrap"><table>
-            <thead><tr><th>{t("Référence", "Reference")}</th><th>{t("Client et motif", "Customer and reason")}</th><th>{t("Alerte", "Alert")}</th><th>{t("Canal", "Channel")}</th><th>{t("Statut", "Status")}</th><th>{t("Échéance", "Due")}</th>{edit && <th style={{ textAlign: "right" }}>Actions</th>}</tr></thead>
+            <thead><tr><th>{t("Référence", "Reference")}</th><th>{t("Client et motif", "Customer and reason")}</th><th>{t("Alerte", "Alert")}</th><th>{t("Canal", "Channel")}</th><th>{t("Statut", "Status")}</th><th>{t("Échéance", "Due")}</th>{(edit || analyst) && <th style={{ textAlign: "right" }}>Actions</th>}</tr></thead>
             <tbody>{rows.map((c) => {
               const overdue = (c.status === "nouvelle" || c.status === "en_cours") && new Date(c.due) < new Date();
               return (
@@ -88,13 +101,13 @@ export default function Complaints() {
                   <td>{edit ? (
                     <select className="select sm" value={c.status} aria-label={t("Statut", "Status")} onChange={(e) => {
                       const s = e.target.value as ComplaintStatus; update(c.id, { status: s, owner: c.owner === "—" || !c.owner ? me.name : c.owner });
-                      log({ action: t(`réclamation : ${STATUS[s].fr.toLowerCase()}`, `complaint: ${STATUS[s].en.toLowerCase()}`), target: c.id, status: "ok" });
+                      logLocal({ action: t(`réclamation : ${STATUS[s].fr.toLowerCase()}`, `complaint: ${STATUS[s].en.toLowerCase()}`), target: c.id, status: "ok" });
                     }}>{(Object.keys(STATUS) as ComplaintStatus[]).map((s) => <option key={s} value={s}>{STATUS[s][lang]}</option>)}</select>
                   ) : <Badge tone={STATUS[c.status].tone} dot>{STATUS[c.status][lang]}</Badge>}<div className="t-xs muted">{c.owner}</div></td>
                   <td className="num">{c.due}{overdue && <div><Badge tone="error">{t("en retard", "overdue")}</Badge></div>}</td>
-                  {edit && <td><div className="row" style={{ justifyContent: "flex-end", gap: 4 }}>
-                    <button className="btn ghost sm" onClick={() => setForm(c)} title={t("Modifier", "Edit")}><Pencil size={16} /></button>
-                    <button className="btn ghost sm" onClick={() => setDel(c)} title={t("Supprimer", "Delete")}><Trash2 size={16} color="var(--error-500)" /></button>
+                  {(edit || analyst) && <td><div className="row" style={{ justifyContent: "flex-end", gap: 4 }}>
+                    {(edit || mine(c)) && <button className="btn ghost sm" onClick={() => setForm(c)} title={t("Modifier", "Edit")}><Pencil size={16} /></button>}
+                    {edit && <button className="btn ghost sm" onClick={() => setDel(c)} title={t("Supprimer", "Delete")}><Trash2 size={16} color="var(--error-500)" /></button>}
                   </div></td>}
                 </tr>
               );
@@ -102,16 +115,16 @@ export default function Complaints() {
           </table></div>
         )}
       </Card>
-      <AnimatePresence>{form && <ComplaintForm initial={form === "new" ? EMPTY : form} onClose={() => setForm(null)} onSave={(d) => {
+      <AnimatePresence>{form && <ComplaintForm full={edit} initial={form === "new" ? EMPTY : form} onClose={() => setForm(null)} onSave={(d) => {
         if (form === "new") {
           const row = create(d, "RCL");
-          notify({ title: t(`Nouvelle réclamation ${row.id}`, `New complaint ${row.id}`), body: d.customer, en: { title: `New complaint ${row.id}`, body: d.customer }, to: "/reclamations", tone: "warning", roles: ["supervisor", "auditor"] });
-          log({ action: t("réclamation créée", "complaint created"), target: row.id, status: "ok" });
-        } else { update(form.id, d); log({ action: t("réclamation modifiée", "complaint updated"), target: form.id, status: "ok" }); }
+          notifyLocal({ title: t(`Nouvelle réclamation ${row.id}`, `New complaint ${row.id}`), body: d.customer, en: { title: `New complaint ${row.id}`, body: d.customer }, to: "/reclamations", tone: "warning", roles: ["supervisor", "auditor"] });
+          logLocal({ action: t("réclamation créée", "complaint created"), target: row.id, status: "ok" });
+        } else { update(form.id, d); logLocal({ action: t("réclamation modifiée", "complaint updated"), target: form.id, status: "ok" }); }
         toast({ tone: "success", title: t("Réclamation enregistrée", "Complaint saved") }); setForm(null);
       }} />}</AnimatePresence>
       <AnimatePresence>{del && <ConfirmModal title={t(`Supprimer ${del.id} ?`, `Delete ${del.id}?`)} text={t("La réclamation est retirée de la liste. L'action reste tracée dans le journal d'audit.", "The complaint is removed from the list. The action stays in the audit log.")} confirm={t("Supprimer", "Delete")}
-        onConfirm={() => { remove(del.id); log({ action: t("réclamation supprimée", "complaint deleted"), target: del.id, status: "ok" }); toast({ tone: "success", title: t("Réclamation supprimée", "Complaint deleted") }); }} onClose={() => setDel(null)} />}</AnimatePresence>
+        onConfirm={() => { remove(del.id); logLocal({ action: t("réclamation supprimée", "complaint deleted"), target: del.id, status: "ok" }); toast({ tone: "success", title: t("Réclamation supprimée", "Complaint deleted") }); }} onClose={() => setDel(null)} />}</AnimatePresence>
     </Page>
   );
 }

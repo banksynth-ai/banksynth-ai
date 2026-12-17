@@ -1,6 +1,33 @@
-// Tiny persisted collections for the demo CRUD screens (complaints, announcements, alert notes).
-// Each collection lives in localStorage and every component using it re-renders on change.
+// Shared collections for the CRUD screens (complaints, escalations, announcements, case notes).
+// API mode (VITE_DEMO=false): rows live in PostgreSQL, read and written through FastAPI, refreshed every 15 s.
+// Demo mode: rows live in localStorage. Every component using a collection re-renders on change.
 import { useCallback, useEffect, useState } from "react";
+import { DEMO } from "./api";
+import { api, hasToken } from "./backend";
+
+/** localStorage key → API route */
+const ROUTES: Record<string, string> = {
+  "bs-complaints": "/reclamations",
+  "bs-escalations": "/escalades",
+  "bs-announcements": "/annonces",
+  "bs-notes": "/notes",
+};
+const loaded = new Set<string>();
+const inflight = new Map<string, Promise<void>>();
+
+async function pull(key: string) {
+  const route = ROUTES[key];
+  if (!route || !hasToken()) return;
+  if (inflight.has(key)) return inflight.get(key);
+  const p = api<unknown[]>("GET", route)
+    .then((rows) => { loaded.add(key); write(key, rows, false); })
+    .catch(() => undefined)
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+/** After sign-in or sign-out: forget the previous user's rows. */
+export function resetCollections() { cache.clear(); loaded.clear(); listeners.forEach((set) => set.forEach((l) => l())); }
 
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();
@@ -8,41 +35,50 @@ const cache = new Map<string, unknown[]>();
 
 function read<T>(key: string, seed: T[]): T[] {
   if (cache.has(key)) return cache.get(key) as T[];
+  if (!DEMO && ROUTES[key]) return [];
   let v: T[] = seed;
   try { const raw = localStorage.getItem(key); if (raw) v = JSON.parse(raw) as T[]; } catch { /* storage unavailable */ }
   cache.set(key, v);
   return v;
 }
-function write<T>(key: string, v: T[]) {
+function write<T>(key: string, v: T[], persist = true) {
   cache.set(key, v);
-  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage unavailable */ }
+  if (persist && (DEMO || !ROUTES[key])) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage unavailable */ } }
   listeners.get(key)?.forEach((l) => l());
 }
 
-export interface Row { id: string; createdAt: string; updatedAt?: string }
+export interface Row { id: string; createdAt: string; updatedAt?: string | null; createdBy?: string | null }
 let seq = Date.now();
 export const newId = (prefix: string) => `${prefix}-${(++seq).toString(36).slice(-5).toUpperCase()}`;
 export const nowIso = () => new Date().toISOString();
 
 export function useCollection<T extends Row>(key: string, seed: T[]) {
   const [items, setItems] = useState<T[]>(() => read(key, seed));
+  const remote = !DEMO && !!ROUTES[key];
   useEffect(() => {
     const l = () => setItems(read(key, seed));
     if (!listeners.has(key)) listeners.set(key, new Set());
     listeners.get(key)!.add(l);
-    return () => { listeners.get(key)!.delete(l); };
+    if (remote) { pull(key); }
+    const id = remote ? window.setInterval(() => pull(key), 15_000) : 0;
+    return () => { listeners.get(key)!.delete(l); if (id) window.clearInterval(id); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const create = useCallback((item: Omit<T, "id" | "createdAt"> & { id?: string }, prefix = "ID") => {
     const row = { ...item, id: item.id ?? newId(prefix), createdAt: nowIso() } as T;
-    write(key, [row, ...read(key, seed)]);
+    write(key, [row, ...read(key, seed)]); // shown at once, replaced by the server row
+    if (remote) api<T>("POST", ROUTES[key], item).catch(() => undefined).finally(() => pull(key));
     return row;
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const update = useCallback((id: string, patch: Partial<T>) => {
     write(key, read(key, seed).map((r) => (r.id === id ? { ...r, ...patch, updatedAt: nowIso() } : r)));
+    if (remote) api("PATCH", `${ROUTES[key]}/${encodeURIComponent(id)}`, patch).catch(() => undefined).finally(() => pull(key));
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const remove = useCallback((id: string) => { write(key, read(key, seed).filter((r) => r.id !== id)); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { items, create, update, remove };
+  const remove = useCallback((id: string) => {
+    write(key, read(key, seed).filter((r) => r.id !== id));
+    if (remote) api("DELETE", `${ROUTES[key]}/${encodeURIComponent(id)}`).catch(() => undefined).finally(() => pull(key));
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { items, create, update, remove, loading: remote && !loaded.has(key) };
 }
 
 export const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");

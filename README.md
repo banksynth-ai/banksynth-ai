@@ -178,17 +178,26 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 
 | Role | Sees | Can do | Cannot do |
 |---|---|---|---|
-| Analyst | Dashboard, alerts, assistant, own audit trail | Ask for explanations, decide fraud / legitimate / escalate | Block an account alone |
-| Supervisor | + benchmark, synthetic lab, operations | Sign off blocks, simulate an outage | Manage accounts |
-| Auditor | Alerts (read-only), benchmark, lab, operations, full audit log | Export the audit log | Decide anything |
-| Administrator | Dashboard, operations, audit log, administration | Create accounts, assign roles, reset passwords, unlock accounts | Touch alerts |
+| Analyst | Own home, alerts, escalations and complaints they filed, assistant, own audit trail | Ask for explanations, decide fraud / legitimate / escalate, record a customer complaint, write case notes | Block an account, assign or close a complaint |
+| Supervisor | Team dashboard, all escalations and complaints, benchmark, lab, performance & ROI | Sign off or release blocks, assign complaints (the assignee gets an e-mail), close them with a reasoned answer | Manage accounts |
+| Auditor | Everything business-side, read-only, full audit log | Export the compliance report | Decide or edit anything |
+| Administrator (IT) | Accounts, access security, platform health, announcements | Invite users, change roles, lock / unlock, send reset links, set the security policy | See alerts or customer files |
 
-Every role also gets real create / read / update / delete screens: **escalations** (the analyst escalates from an alert, the supervisor confirms the block or releases it with a mandatory reason), **customer complaints** (a customer contests a block; the supervisor creates, updates, closes or deletes the case with a reasoned decision, the auditor reads), **case notes** on each alert (add, edit, delete your own), **announcements** published by the administrator and pinned on every dashboard, **user management** (create, edit, disable, delete) and a **profile** with photo upload, change and removal.
+### Accounts, e-mails and database (staff workspace)
 
-Sign-in features: four demo accounts, lock-out after 3 failed attempts, sign-out after 15 minutes of inactivity, "forgot password" sent to the administrator (no e-mail link in an internal tool), temporary password that must be changed at first sign-in, password rules, sign-in history, permission matrix and "My profile" page. Notifications are filtered by role.
+Everything is enforced **server-side** in FastAPI and stored in **PostgreSQL** (SQLite for tests), in the same database as M3's tables: `utilisateurs`, `jetons`, `connexions`, `demandes_reinitialisation`, `reglages`, `notifications`, `courriels`, `journal_actions`, `reclamations`, `escalades`, `annonces`, `notes_cas` (`src/banksynth/espace/`, routes in `api/routers/comptes.py` and `api/routers/espace.py`).
 
-> Demo scope: accounts and passwords (SHA-256 hashes) live in the browser. A deployment must enforce the same rules in the API (hashed passwords and JWT server-side).
+- **Passwords**: PBKDF2-SHA256 (240,000 iterations, random salt). Session, reset and invitation tokens are 32 random bytes; only their SHA-256 is stored.
+- **Forgot password**: the user receives an e-mail with a one-time link valid 30 minutes; same answer whether the account exists or not; 3 requests per 15 minutes at most; every open session is closed after a reset and a confirmation e-mail is sent.
+- **Lock-out** after N failed sign-ins (policy set by the administrator), with an e-mail to the user and to the administrators. Idle sign-out after N minutes, checked by the API.
+- **New account** = invitation e-mail with a link valid 48 hours: nobody, not even the administrator, knows the user's password.
+- **Roles linked by e-mail and notifications**: a complaint filed by an analyst reaches the supervisors; assigning it reaches the assignee; closing it reaches the analyst; an escalation reaches the supervisors, the decision reaches the analyst and the auditors; an urgent announcement reaches everyone; a role change reaches the person.
+- **Every e-mail is traced** in *Administration → Sent e-mails* with its status (sent, failed, SMTP not set up). The content is not stored.
+- Tests: `tests/test_m4_espace.py` (sign-in, lock-out, reset link, one-time use, roles, complaint and escalation workflows, invitations).
 
+**Sending real e-mails.** Fill `BANKSYNTH_SMTP_*` in `.env` (see `.env.example`). Gmail works with an *app password* (Google account → Security → 2-Step Verification → App passwords). The e-mails can be read in any inbox, Gmail or Outlook. Outlook.com itself no longer accepts password-based SMTP, so it cannot be the sender. With Docker, e-mails go to **Mailpit** by default (test inbox at http://localhost:8025).
+
+> The public demo link (static build, `VITE_DEMO=true`) keeps accounts in the browser so it runs without a server. The real application is `lancer_app.bat` or Docker.
 
 | Page | What the analyst does there |
 |---|---|
@@ -249,15 +258,18 @@ cd frontend/dist && python -m http.server 8080                              # ht
 python scripts/run_llm_benchmark.py --resume                                # restart an interrupted run
 ```
 
-**Full stack with Docker** (API, PostgreSQL, backups and the console):
+**Full application on Windows, one click:** `lancer_app.bat` reads `.env`, starts the API (PostgreSQL if Docker runs, SQLite otherwise), serves the console on http://localhost:8080 and opens it. Demo accounts are on the sign-in page.
+
+**Full stack with Docker** (API, PostgreSQL, Mailpit, backups and the console):
 
 ```bash
 docker compose --profile interface up --build
 # API and interactive docs: http://localhost:8000/docs
 # Console:                  http://localhost:8501
+# Test inbox (Mailpit):     http://localhost:8025
 ```
 
-The console runs on its built-in demo data by default. To plug it into the API (real alerts from `/alerts`, explanations from `/explain`, analyst decisions saved with `POST /alerts/{id}/notes`), build it with `VITE_DEMO=false docker compose --profile interface up --build`, or in development `VITE_DEMO=false npm run dev` with the API on port 8000.
+The console calls the API (accounts, e-mails, alerts from `/alerts`, explanations from `/explain`). `VITE_DEMO=true` builds the serverless demo instead.
 
 The API uses the real cascade if Ollama runs on the host (`BANKSYNTH_CASCADE=m4`), otherwise set `BANKSYNTH_CASCADE=stub` in `.env` (see `.env.example`). Details: [README_M3.md](README_M3.md).
 

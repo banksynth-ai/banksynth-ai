@@ -6,7 +6,7 @@ import { Ban, CheckCircle2, ExternalLink, ShieldAlert, Trash2, X } from "lucide-
 import { useAuth } from "../auth";
 import { Avatar, Badge, ButtonGroup, Card, Empty, Page, PageHead } from "../components/ui";
 import type { Tone } from "../components/ui";
-import { useApp } from "../state";
+import { useApp, logLocal, notifyLocal } from "../state";
 import { fmtDate, SEED_ESCALATIONS, useCollection } from "../store";
 import type { Escalation } from "../store";
 
@@ -17,7 +17,7 @@ const ST: Record<Escalation["status"], { fr: string; en: string; tone: Tone }> =
 };
 
 function Decide({ e, kind, onClose }: { e: Escalation; kind: "bloque" | "leve"; onClose: () => void }) {
-  const { t, me, log, toast, notify } = useApp();
+  const { t, me, toast } = useApp();
   const { update } = useCollection<Escalation>("bs-escalations", SEED_ESCALATIONS);
   const [c, setC] = useState("");
   return (
@@ -26,8 +26,8 @@ function Decide({ e, kind, onClose }: { e: Escalation; kind: "bloque" | "leve"; 
         onSubmit={(x) => {
           x.preventDefault();
           update(e.id, { status: kind, decidedBy: me.name, comment: c.trim() });
-          log({ action: kind === "bloque" ? t("blocage du compte validé", "account block signed off") : t("escalade levée", "escalation released"), target: e.alertId, status: "ok" });
-          notify({ title: t(`Escalade ${e.alertId} traitée`, `Escalation ${e.alertId} handled`), body: `${ST[kind].fr} · ${me.name}`, en: { title: `Escalation ${e.alertId} handled`, body: `${ST[kind].en} · ${me.name}` }, to: "/escalades", tone: kind === "bloque" ? "error" : "success", roles: ["analyst", "auditor"] });
+          logLocal({ action: kind === "bloque" ? t("blocage du compte validé", "account block signed off") : t("escalade levée", "escalation released"), target: e.alertId, status: "ok" });
+          notifyLocal({ title: t(`Escalade ${e.alertId} traitée`, `Escalation ${e.alertId} handled`), body: `${ST[kind].fr} · ${me.name}`, en: { title: `Escalation ${e.alertId} handled`, body: `${ST[kind].en} · ${me.name}` }, to: "/escalades", tone: kind === "bloque" ? "error" : "success", roles: ["analyst", "auditor"] });
           toast({ tone: kind === "bloque" ? "error" : "success", title: t(ST[kind].fr, ST[kind].en) });
           onClose();
         }}>
@@ -41,7 +41,7 @@ function Decide({ e, kind, onClose }: { e: Escalation; kind: "bloque" | "leve"; 
 }
 
 export default function Escalations() {
-  const { t, lang, me, log, toast } = useApp();
+  const { t, lang, me, toast } = useApp();
   const { can } = useAuth();
   const go = useNavigate();
   const { items, remove } = useCollection<Escalation>("bs-escalations", SEED_ESCALATIONS);
@@ -76,7 +76,7 @@ export default function Escalations() {
                     <button className="btn sm danger" onClick={() => setAct({ e, kind: "bloque" })}><Ban size={16} />{t("Bloquer", "Block")}</button>
                     <button className="btn sm success" onClick={() => setAct({ e, kind: "leve" })}><CheckCircle2 size={16} />{t("Lever", "Release")}</button>
                   </>}
-                  {(supervisor || (e.from === me.name && e.status === "ouverte")) && <button className="btn ghost sm" title={t("Supprimer", "Delete")} onClick={() => { remove(e.id); log({ action: t("escalade supprimée", "escalation deleted"), target: e.alertId, status: "info" }); toast({ tone: "success", title: t("Escalade supprimée", "Escalation deleted") }); }}><Trash2 size={16} /></button>}
+                  {(supervisor || (e.from === me.name && e.status === "ouverte")) && <button className="btn ghost sm" title={t("Supprimer", "Delete")} onClick={() => { remove(e.id); logLocal({ action: t("escalade supprimée", "escalation deleted"), target: e.alertId, status: "info" }); toast({ tone: "success", title: t("Escalade supprimée", "Escalation deleted") }); }}><Trash2 size={16} /></button>}
                 </div>
               </li>
             ))}
