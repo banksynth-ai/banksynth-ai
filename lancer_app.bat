@@ -73,6 +73,14 @@ if not exist frontend\dist-api\index.html (
   popd
 )
 
+REM ---- Relance propre : arrete une ancienne API (8000) ou console (8080) encore ouverte
+for %%P in (8000 8080) do (
+  REM colonne 2 = adresse locale, colonne 3 = 0.0.0.0:0 pour un port en ecoute (quelle que soit la langue)
+  for /f "tokens=2,3,5" %%A in ('netstat -ano -p tcp') do (
+    if "%%A"=="127.0.0.1:%%P" if "%%B"=="0.0.0.0:0" taskkill /PID %%C /F >nul 2>&1
+  )
+)
+
 start "BankSynth API" cmd /k ""%PY%" -m uvicorn api.main:app --host 127.0.0.1 --port 8000"
 echo Attente de l'API...
 for /l %%i in (1,1,40) do (
