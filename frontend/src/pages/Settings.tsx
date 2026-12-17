@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Save } from "lucide-react";
 import { Avatar, Badge, ButtonGroup, Card, Page, PageHead, Switch } from "../components/ui";
 import { useApp } from "../state";
+import { ROLES, useAuth } from "../auth";
 import type { Lang } from "../state";
 
 interface Prefs { modelA: string; modelB: string; agent: string; timeout: number; maxSteps: number; autoNext: boolean; escalateSensitive: boolean; showRoute: boolean }
@@ -17,11 +18,13 @@ function Row({ t, d, children }: { t: string; d: string; children: ReactNode }) 
 
 export default function SettingsPage({ theme, setTheme }: { theme: "light" | "dark"; setTheme: (t: "light" | "dark") => void }) {
   const [p, setP] = useState<Prefs>(load);
-  const { toast, log, t, lang, setLang, me, renameMe, team, setMe } = useApp();
+  const { toast, log, t, lang, setLang, me, renameMe } = useApp();
+  const { user, can } = useAuth();
+  const admin = can("edit_settings");
   const [name, setName] = useState(me.name);
   const set = <K extends keyof Prefs>(k: K) => (v: Prefs[K]) => setP({ ...p, [k]: v });
   const save = () => {
-    try { localStorage.setItem("bs-prefs", JSON.stringify(p)); } catch { /* storage unavailable */ }
+    if (admin) { try { localStorage.setItem("bs-prefs", JSON.stringify(p)); } catch { /* storage unavailable */ } }
     if (name.trim() && name.trim() !== me.name) renameMe(name.trim());
     log({ action: t("paramètres modifiés", "settings changed"), target: "console", status: "info" });
     toast({ tone: "success", title: t("Paramètres enregistrés", "Settings saved"), body: t("Ils s'appliquent à cette console.", "They apply to this console.") });
@@ -30,14 +33,12 @@ export default function SettingsPage({ theme, setTheme }: { theme: "light" | "da
   return (
     <Page>
       <PageHead title={t("Paramètres", "Settings")} description={t("Profil, modèles, garde-fous et préférences de la console.", "Profile, models, guardrails and console preferences.")}
-        actions={<><button className="btn" onClick={() => setP(DEFAULTS)}>{t("Réinitialiser", "Reset")}</button><button className="btn primary" onClick={save}><Save size={18} />{t("Enregistrer", "Save")}</button></>} />
+        actions={<>{!admin && <span className="badge warning"><i className="dot" />{t("Modèles et seuils : lecture seule", "Models and thresholds: read-only")}</span>}<button className="btn" onClick={() => setP(DEFAULTS)} disabled={!admin}>{t("Réinitialiser", "Reset")}</button><button className="btn primary" onClick={save} title={admin ? undefined : t("Seul l'administrateur modifie modèles et seuils ; votre nom et votre langue sont enregistrés.", "Only the administrator edits models and thresholds; your name and language are saved.")}><Save size={18} />{t("Enregistrer", "Save")}</button></>} />
 
       <Card className="mb" title={t("Profil et équipe", "Profile and team")} description={t("La console est partagée par les quatre membres ; chaque action est signée par le membre connecté.", "The console is shared by the four members; every action is signed by the member signed in.")}>
         <div className="card-body" style={{ paddingTop: 0 }}>
-          <Row t={t("Membre connecté", "Signed-in member")} d={t("Change de profil pour signer tes décisions.", "Switch profile to sign your decisions.")}>
-            <select className="select" value={me.id} onChange={(e) => { setMe(e.target.value); setName(team.find((m) => m.id === e.target.value)?.name ?? ""); }}>
-              {team.map((m) => <option key={m.id} value={m.id}>{m.id} · {m.name} · {m.role[lang]}</option>)}
-            </select>
+          <Row t={t("Rôle", "Role")} d={t("Attribué par l'administrateur. Il fixe les pages et actions disponibles.", "Granted by the administrator. It sets the pages and actions available.")}>
+            <span className="badge brand">{user ? ROLES[user.role][lang] : me.role[lang]}</span>
           </Row>
           <Row t={t("Nom affiché", "Display name")} d={t("Ton prénom ou ton nom, visible dans le journal d'audit.", "Your name, shown in the audit log.")}>
             <div className="row"><Avatar name={name || me.id} tone="brand" /><label className="input" style={{ flex: 1 }}><input value={name} onChange={(e) => setName(e.target.value)} aria-label={t("Nom affiché", "Display name")} /></label></div>
@@ -51,13 +52,13 @@ export default function SettingsPage({ theme, setTheme }: { theme: "light" | "da
       <Card className="mb" title={t("Modèles", "Models")} description={t("Servis localement par Ollama : aucune donnée client ne quitte la machine.", "Served locally by Ollama: no customer data leaves the machine.")}>
         <div className="card-body" style={{ paddingTop: 0 }}>
           <Row t={t("Modèle A (rédacteur)", "Model A (writer)")} d={t("Petit et rapide, appelé en premier.", "Small and fast, called first.")}>
-            <select className="select" value={p.modelA} onChange={(e) => set("modelA")(e.target.value)}><option>qwen2.5:1.5b</option><option>qwen2.5:3b</option><option>llama3.2:3b</option></select>
+            <select className="select" disabled={!admin} value={p.modelA} onChange={(e) => set("modelA")(e.target.value)}><option>qwen2.5:1.5b</option><option>qwen2.5:3b</option><option>llama3.2:3b</option></select>
           </Row>
           <Row t={t("Modèle B (secours)", "Model B (fallback)")} d={t("Appelé une seule fois, si A est rejeté.", "Called once, only if A is rejected.")}>
-            <select className="select" value={p.modelB} onChange={(e) => set("modelB")(e.target.value)}><option>mistral:7b</option><option>qwen2.5:7b</option><option>llama3.1:8b</option></select>
+            <select className="select" disabled={!admin} value={p.modelB} onChange={(e) => set("modelB")(e.target.value)}><option>mistral:7b</option><option>qwen2.5:7b</option><option>llama3.1:8b</option></select>
           </Row>
           <Row t={t("Modèle de l'agent", "Agent model")} d={t("Doit savoir appeler des outils.", "Must support tool calling.")}>
-            <select className="select" value={p.agent} onChange={(e) => set("agent")(e.target.value)}><option>mistral:7b</option><option>qwen2.5:7b</option></select>
+            <select className="select" disabled={!admin} value={p.agent} onChange={(e) => set("agent")(e.target.value)}><option>mistral:7b</option><option>qwen2.5:7b</option></select>
           </Row>
           <Row t={t("Délai maximal par appel", "Timeout per call")} d={t("Au-delà, l'appel est compté en erreur.", "Beyond it, the call counts as an error.")}>
             <div className="slider-row"><input className="range" type="range" min={30} max={300} step={10} value={p.timeout} onChange={(e) => set("timeout")(Number(e.target.value))} /><b>{p.timeout} s</b></div>

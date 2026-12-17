@@ -7,6 +7,7 @@ import type { Outage } from "../App";
 import { drift, latency } from "../demo/data";
 import { Badge, C, Card, CountUp, FeaturedIcon, Page, PageHead, Switch } from "../components/ui";
 import { useApp } from "../state";
+import { useAuth } from "../auth";
 
 const eur = (x: number) => `${Math.round(x).toLocaleString("fr-FR")} €`;
 
@@ -31,7 +32,9 @@ export default function OpsBusiness({ outage, setOutage }: { outage: Outage; set
   const perHour = 1_293_000 / 8760;
   const cost = { open: perHour * 0.011 * 500, closed: perHour * 0.989 * 0.2 * 300, degraded: 0.4 * perHour * 0.011 * 500 + perHour * 0.1 * (10 / 60) * 45 };
 
+  const { can } = useAuth();
   const flip = (k: keyof Outage) => (v: boolean) => {
+    if (!can("simulate_outage")) { toast({ tone: "warning", title: t("Action non autorisée", "Action not allowed"), body: t("Votre rôle consulte cette page en lecture seule.", "Your role views this page read-only.") }); return; }
     setOutage({ ...outage, [k]: v });
     log({ actor: "Monitoring", action: `${k === "detector" ? "détecteur" : "assistant LLM"} ${v ? "indisponible (simulation)" : "rétabli"}`, target: "système", status: v ? "escaladé" : "info" });
     toast({ tone: v ? "warning" : "success", title: v ? t("Panne simulée", "Outage simulated") : t("Service rétabli", "Service restored"), body: v ? t("Le mode dégradé est actif dans toute la console.", "Degraded mode is active across the console.") : t("Retour au fonctionnement normal.", "Back to normal operation.") });

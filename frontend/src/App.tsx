@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { ROLES, useAuth } from "./auth";
+import type { Page as PageKey } from "./auth";
+import Landing from "./pages/Landing";
+import { ChangePassword, ForgotPassword, Login } from "./pages/Auth";
+import Admin from "./pages/Admin";
+import Profile from "./pages/Profile";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Activity, BarChart3, Bell, ChevronRight, Download, FlaskConical, Home, Keyboard, Languages,
-  LayoutDashboard, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, Power, ScanSearch, ScrollText, Search, Settings,
-  ShieldCheck, Sun, TriangleAlert, Wrench,
+  LayoutDashboard, LockKeyhole, LogOut, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, Power, ScanSearch, ScrollText, Search, Settings,
+  ShieldCheck, Sun, TriangleAlert, UserCog, UserRound, Wrench,
 } from "lucide-react";
 import { alerts } from "./demo/data";
-import { downloadCsv, Toaster } from "./components/ui";
+import { Avatar, Badge, downloadCsv, FeaturedIcon, Toaster } from "./components/ui";
 import CommandPalette from "./components/CommandPalette";
 import Dashboard from "./pages/Dashboard";
 import SyntheticLab from "./pages/SyntheticLab";
@@ -52,28 +58,75 @@ function Menu({ button, children, open, setOpen, width = 320 }: { button: ReactN
   );
 }
 
+/** Public pages and the sign-in wall in front of the console. */
 export default function App() {
+  const { ready } = useAuth();
+  if (!ready) return null;
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/connexion" element={<Login />} />
+      <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
+      <Route path="/nouveau-mot-de-passe" element={<RequireAuth allowTemp><ChangePassword /></RequireAuth>} />
+      <Route path="*" element={<RequireAuth><Console /></RequireAuth>} />
+    </Routes>
+  );
+}
+
+function RequireAuth({ children, allowTemp }: { children: ReactNode; allowTemp?: boolean }) {
+  const { user } = useAuth();
+  const loc = useLocation();
+  if (!user) return <Navigate to={`/connexion?next=${encodeURIComponent(loc.pathname)}`} replace />;
+  if (user.mustChange && !allowTemp) return <Navigate to="/nouveau-mot-de-passe" replace />;
+  return <>{children}</>;
+}
+
+function Denied() {
+  const { t, lang } = useApp();
+  const { user } = useAuth();
+  const go = useNavigate();
+  return (
+    <div className="denied">
+      <FeaturedIcon icon={LockKeyhole} tone="warning" size="lg" />
+      <h1>{t("Accès réservé", "Restricted access")}</h1>
+      <p className="muted">{t(`Cette page n'est pas ouverte au rôle ${user ? ROLES[user.role].fr : ""}. Les droits sont attribués par l'administrateur.`, `This page is not open to the ${user ? ROLES[user.role].en : ""} role. Rights are granted by the administrator.`)}</p>
+      <button className="btn primary" onClick={() => go("/dashboard")}>{t("Retour au tableau de bord", "Back to the dashboard")}</button>
+      <span className="t-xs muted">{lang === "fr" ? "Tentative tracée dans le journal d'audit." : "Attempt logged in the audit trail."}</span>
+    </div>
+  );
+}
+
+function Console() {
   const { t, lang, setLang, notices, readAll, readOne, decisions, toast, log } = useApp();
+  const { user, sees, logout } = useAuth();
   const [outage, setOutage] = useState<Outage>({ detector: false, llm: false });
   const [theme, setTheme] = useState<"light" | "dark">(readTheme);
   const [side, setSide] = useState<boolean>(readSide);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
-  const [menu, setMenu] = useState<"" | "bell" | "tools">("");
+  const [menu, setMenu] = useState<"" | "bell" | "tools" | "user">("");
   const location = useLocation();
   const go = useNavigate();
 
-  const NAV = [
-    { to: "/dashboard", label: t("Tableau de bord", "Dashboard"), group: t("Général", "General"), icon: LayoutDashboard },
-    { to: "/alertes", label: t("Alertes", "Alerts"), group: t("Analyse", "Analysis"), icon: ScanSearch, count: true },
-    { to: "/assistant", label: t("Assistant", "Assistant"), group: t("Analyse", "Analysis"), icon: MessagesSquare },
-    { to: "/lab", label: t("Lab synthétique", "Synthetic lab"), group: t("Modèles", "Models"), icon: FlaskConical },
-    { to: "/benchmark", label: "Benchmark", group: t("Modèles", "Models"), icon: BarChart3 },
-    { to: "/ops", label: t("Exploitation et ROI", "Operations & ROI"), group: t("Pilotage", "Operations"), icon: Activity },
-    { to: "/audit", label: t("Journal d'audit", "Audit log"), group: t("Pilotage", "Operations"), icon: ScrollText },
-    { to: "/parametres", label: t("Paramètres", "Settings"), group: t("Pilotage", "Operations"), icon: Settings },
+  const ALL_NAV: { to: string; page: PageKey; label: string; group: string; icon: typeof Home; count?: boolean }[] = [
+    { page: "dashboard", to: "/dashboard", label: t("Tableau de bord", "Dashboard"), group: t("Général", "General"), icon: LayoutDashboard },
+    { page: "alertes", to: "/alertes", label: t("Alertes", "Alerts"), group: t("Analyse", "Analysis"), icon: ScanSearch, count: true },
+    { page: "assistant", to: "/assistant", label: t("Assistant", "Assistant"), group: t("Analyse", "Analysis"), icon: MessagesSquare },
+    { page: "lab", to: "/lab", label: t("Lab synthétique", "Synthetic lab"), group: t("Modèles", "Models"), icon: FlaskConical },
+    { page: "benchmark", to: "/benchmark", label: "Benchmark", group: t("Modèles", "Models"), icon: BarChart3 },
+    { page: "ops", to: "/ops", label: t("Exploitation et ROI", "Operations & ROI"), group: t("Pilotage", "Operations"), icon: Activity },
+    { page: "audit", to: "/audit", label: t("Journal d'audit", "Audit log"), group: t("Pilotage", "Operations"), icon: ScrollText },
+    { page: "parametres", to: "/parametres", label: t("Paramètres", "Settings"), group: t("Pilotage", "Operations"), icon: Settings },
+    { page: "admin", to: "/admin", label: t("Administration", "Administration"), group: t("Pilotage", "Operations"), icon: UserCog },
+    { page: "profil", to: "/profil", label: t("Mon profil", "My profile"), group: t("Compte", "Account"), icon: UserRound },
   ];
-  const current = NAV.find((n) => location.pathname.startsWith(n.to));
+  // Each role only sees its own pages in the menu, the search palette and the router.
+  const NAV = ALL_NAV.filter((n) => sees(n.page) && n.page !== "profil");
+  const current = ALL_NAV.find((n) => location.pathname.startsWith(n.to));
+  const guard = (page: PageKey, el: ReactNode) => (sees(page) ? el : <Denied />);
+  useEffect(() => {
+    if (current && !sees(current.page)) log({ action: t("accès refusé", "access denied"), target: current.to, status: "refusé" });
+  }, [current?.page]); // eslint-disable-line react-hooks/exhaustive-deps
   const pending = alerts.filter((a) => !decisions[a.case_id]).length;
   const unread = notices.filter((n) => n.unread).length;
   const toggleTheme = useCallback(() => setTheme((x) => (x === "dark" ? "light" : "dark")), []);
@@ -129,12 +182,17 @@ export default function App() {
                   ))}
                 </div>
               ))}
-              <div className="side-card">
-                <h4>{t("Résultats J2 en cours", "J2 results in progress")}</h4>
-                <p className="muted t-sm">{t("5 stratégies × 30 cas × 3 passages sur Ollama. Les chiffres s'afficheront dans Benchmark.", "5 strategies × 30 cases × 3 runs on Ollama. Figures will appear in Benchmark.")}</p>
-                <NavLink to="/benchmark" className="btn sm" style={{ marginTop: 12, width: "100%", textDecoration: "none" }}>{t("Voir le protocole", "See the protocol")}</NavLink>
-              </div>
             </nav>
+            {user && (
+              <div className="user-chip">
+                <button className="user-chip-main" onClick={() => go("/profil")} aria-label={t("Mon profil", "My profile")}>
+                  <Avatar name={user.name} size="sm" tone="brand" />
+                  <span className="who"><b>{user.name}</b><small>{ROLES[user.role][lang]}</small></span>
+                </button>
+                <button className="btn ghost icon sm" aria-label={t("Se déconnecter", "Sign out")} title={t("Se déconnecter", "Sign out")}
+                  onClick={() => { log({ action: t("déconnexion", "sign-out"), target: user.email, status: "info" }); logout(); }}><LogOut size={16} /></button>
+              </div>
+            )}
           </motion.aside>
         )}
       </AnimatePresence>
@@ -156,7 +214,7 @@ export default function App() {
             <div className="popover-head"><h3>{t("Outils", "Tools")}</h3></div>
             <button className="menu-item" onClick={exportAlerts}><Download size={16} />{t("Exporter les alertes (CSV)", "Export alerts (CSV)")}</button>
             <button className="menu-item" onClick={() => { setPalette(true); setMenu(""); }}><Search size={16} />{t("Recherche rapide", "Quick search")}<span className="kbd" style={{ marginLeft: "auto" }}>Ctrl K</span></button>
-            <button className="menu-item" onClick={() => { go("/ops"); setMenu(""); }}><Power size={16} />{t("Simuler une panne", "Simulate an outage")}</button>
+            {sees("ops") && <button className="menu-item" onClick={() => { go("/ops"); setMenu(""); }}><Power size={16} />{t("Simuler une panne", "Simulate an outage")}</button>}
             <button className="menu-item" onClick={() => { go("/audit"); setMenu(""); }}><ScrollText size={16} />{t("Ouvrir le journal d'audit", "Open the audit log")}</button>
             <button className="menu-item" onClick={() => { toggleTheme(); setMenu(""); }}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}{t("Changer de thème", "Switch theme")}</button>
             <button className="menu-item" onClick={() => { setHelp(true); setMenu(""); }}><Keyboard size={16} />{t("Raccourcis clavier", "Keyboard shortcuts")}<span className="kbd" style={{ marginLeft: "auto" }}>?</span></button>
@@ -190,6 +248,20 @@ export default function App() {
           <button className="btn ghost icon" onClick={toggleTheme} aria-label={theme === "dark" ? t("Thème clair", "Light theme") : t("Thème sombre", "Dark theme")}>
             {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
           </button>
+
+          {user && (
+            <Menu open={menu === "user"} setOpen={(v) => setMenu(v ? "user" : "")} width={260}
+              button={<button className="btn ghost icon" style={{ width: "auto", padding: 2 }} aria-label={t("Compte", "Account")} onClick={() => setMenu(menu === "user" ? "" : "user")}><Avatar name={user.name} size="sm" tone="brand" /></button>}>
+              <div className="popover-head" style={{ display: "grid", gap: 4 }}>
+                <b>{user.name}</b><span className="t-xs muted">{user.email}</span>
+                <span><Badge tone={ROLES[user.role].tone} dot>{ROLES[user.role][lang]}</Badge></span>
+              </div>
+              <button className="menu-item" onClick={() => { go("/profil"); setMenu(""); }}><UserRound size={16} />{t("Mon profil", "My profile")}</button>
+              {sees("admin") && <button className="menu-item" onClick={() => { go("/admin"); setMenu(""); }}><UserCog size={16} />{t("Administration", "Administration")}</button>}
+              <button className="menu-item" onClick={() => { go("/"); setMenu(""); }}><Home size={16} />{t("Page d'accueil", "Home page")}</button>
+              <button className="menu-item" onClick={() => { log({ action: t("déconnexion", "sign-out"), target: user.email, status: "info" }); logout(); }}><LogOut size={16} />{t("Se déconnecter", "Sign out")}</button>
+            </Menu>
+          )}
         </header>
 
         {(outage.detector || outage.llm) && (
@@ -203,15 +275,16 @@ export default function App() {
         <main className="content">
           <AnimatePresence mode="wait">
             <Routes location={location} key={location.pathname}>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/alertes" element={<Explainability outage={outage} />} />
-              <Route path="/assistant" element={<Assistant outage={outage} />} />
-              <Route path="/lab" element={<SyntheticLab />} />
-              <Route path="/benchmark" element={<Benchmark />} />
-              <Route path="/ops" element={<OpsBusiness outage={outage} setOutage={setOutage} />} />
-              <Route path="/audit" element={<Audit />} />
-              <Route path="/parametres" element={<SettingsPage theme={theme} setTheme={setTheme} />} />
+              <Route path="/alertes" element={guard("alertes", <Explainability outage={outage} />)} />
+              <Route path="/assistant" element={guard("assistant", <Assistant outage={outage} />)} />
+              <Route path="/lab" element={guard("lab", <SyntheticLab />)} />
+              <Route path="/benchmark" element={guard("benchmark", <Benchmark />)} />
+              <Route path="/ops" element={guard("ops", <OpsBusiness outage={outage} setOutage={setOutage} />)} />
+              <Route path="/audit" element={guard("audit", <Audit />)} />
+              <Route path="/parametres" element={guard("parametres", <SettingsPage theme={theme} setTheme={setTheme} />)} />
+              <Route path="/admin" element={guard("admin", <Admin />)} />
+              <Route path="/profil" element={<Profile theme={theme} setTheme={setTheme} />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </AnimatePresence>

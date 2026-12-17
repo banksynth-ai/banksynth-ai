@@ -18,7 +18,7 @@ export default function Dashboard() {
   const series = range === "12m" ? alertsMonthly : range === "30d" ? alertsDaily : alertsDaily.slice(-7);
   const recent = useMemo(() => [...alerts].sort((a, b) => b.score - a.score).slice(0, 6), []);
   const ago = (m: number) => (m < 60 ? t(`il y a ${m} min`, `${m} min ago`) : t(`il y a ${Math.round(m / 60)} h`, `${Math.round(m / 60)} h ago`));
-  const isMember = (w: string) => team.some((m) => m.name === w) || w.startsWith("Membre");
+  const isMember = (w: string) => team.some((m) => m.name === w) || !["Assistant", "Agent", "Règles", "Rules", "Monitoring", "Détecteur", "Detector"].includes(w);
 
   return (
     <Page>
@@ -38,8 +38,8 @@ export default function Dashboard() {
       <div className="grid g-4 mb">
         <Metric id="m1" title={t("Alertes ce mois", "Alerts this month")} value={6090} trend={4.2} good="down" spark={sparks.alerts} sparkColor={C.brand} trendLabel={t("vs mois dernier", "vs last month")} />
         <Metric id="m2" title={t("Vraies fraudes parmi les alertes", "True frauds among alerts")} value={12.5} decimals={1} suffix=" %" trend={1.8} spark={sparks.precision} trendLabel={t("vs mois dernier", "vs last month")} />
-        <Metric id="m3" title={t("Explications vérifiées", "Verified explanations")} value={93} suffix=" %" trend={3.1} spark={sparks.verified} trendLabel={t("sur 7 jours", "over 7 days")} />
-        <Metric id="m4" title={t("Latence p95 de l'assistant", "Assistant p95 latency")} value={4.3} decimals={1} suffix=" s" trend={-6.5} good="down" spark={sparks.latency} trendLabel={t("sur 7 jours", "over 7 days")} />
+        <Metric id="m3" title={t("Conformité de la cascade (J2)", "Cascade compliance (J2)")} value={83.3} decimals={1} suffix=" %" trend={92.4} spark={sparks.verified} trendLabel={t("vs petit modèle seul", "vs small model alone")} />
+        <Metric id="m4" title={t("Latence médiane (J2, CPU)", "Median latency (J2, CPU)")} value={10.6} decimals={1} suffix=" s" trend={-62.5} good="down" spark={sparks.latency} trendLabel={t("vs grand modèle seul", "vs large model alone")} />
       </div>
 
       <div className="grid g-2-1 mb">

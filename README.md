@@ -160,6 +160,20 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 
 <p align="center"><img src="assets/screenshots/overview.png" alt="Dashboard" width="900"></p>
 
+**Public home page, sign-in and roles.** The app opens on a home page that explains the product with the measured results and an interactive replay of the cascade. The console sits behind a sign-in page, as in a bank's internal tool:
+
+| Role | Sees | Can do | Cannot do |
+|---|---|---|---|
+| Analyst | Dashboard, alerts, assistant, own audit trail | Ask for explanations, decide fraud / legitimate / escalate | Block an account alone |
+| Supervisor | + benchmark, synthetic lab, operations | Sign off blocks, simulate an outage | Manage accounts |
+| Auditor | Alerts (read-only), benchmark, lab, operations, full audit log | Export the audit log | Decide anything |
+| Administrator | Dashboard, operations, audit log, administration | Create accounts, assign roles, reset passwords, unlock accounts | Touch alerts |
+
+Sign-in features: four demo accounts, lock-out after 3 failed attempts, sign-out after 15 minutes of inactivity, "forgot password" sent to the administrator (no e-mail link in an internal tool), temporary password that must be changed at first sign-in, password rules, sign-in history, permission matrix and "My profile" page. Notifications are filtered by role.
+
+> Demo scope: accounts and passwords (SHA-256 hashes) live in the browser. A deployment must enforce the same rules in the API (hashed passwords and JWT server-side).
+
+
 | Page | What the analyst does there |
 |---|---|
 | **Dashboard** | KPI cards with trends and sparklines, alert volume (12 months / 30 days / 7 days), where explanations end in the cascade, priority alerts, recent activity |

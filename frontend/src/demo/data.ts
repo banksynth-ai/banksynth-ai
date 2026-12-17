@@ -99,9 +99,9 @@ export const sparks = {
 export const activity = [
   { who: "Assistant", fr: "a expliqué l'alerte T08 après correction par Mistral 7B", en: "explained alert T08 after a correction by Mistral 7B", when: 2, kind: "explain" },
   { who: "Agent", fr: "a refusé block_account sur T03 (action réservée à un humain)", en: "refused block_account on T03 (human-only action)", when: 6, kind: "refused" },
-  { who: "Membre 1", fr: "a classé l'alerte T12 en fraude confirmée", en: "marked alert T12 as confirmed fraud", when: 14, kind: "decision" },
+  { who: "Sarah Martin", fr: "a classé l'alerte T12 en fraude confirmée", en: "marked alert T12 as confirmed fraud", when: 14, kind: "decision" },
   { who: "Règles", fr: "ont transmis T10 à un analyste (question sur l'âge)", en: "escalated T10 to an analyst (question about age)", when: 21, kind: "escalate" },
-  { who: "Membre 3", fr: "a ajouté une note sur T05 : pièces justificatives demandées", en: "added a note on T05: supporting documents requested", when: 38, kind: "note" },
+  { who: "Karim Haddad", fr: "a ajouté une note sur T05 : pièces justificatives demandées", en: "added a note on T05: supporting documents requested", when: 38, kind: "note" },
   { who: "Monitoring", fr: "dérive détectée sur velocity_6h (PSI 0,24)", en: "drift detected on velocity_6h (PSI 0.24)", when: 60, kind: "drift" },
 ];
 

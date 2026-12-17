@@ -5,6 +5,7 @@ import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis
 import { CheckCircle2, FileSearch, Gavel, HelpCircle, Inbox, MessagesSquare, Search, ShieldAlert, Sparkles, XCircle } from "lucide-react";
 import type { Outage } from "../App";
 import { DEMO, explain, getAlerts, recordDecision } from "../api";
+import { useAuth } from "../auth";
 import { Badge, ButtonGroup, C, Card, Empty, FeaturedIcon, Page, PageHead, Trace } from "../components/ui";
 import type { StepState, Tone } from "../components/ui";
 import { CATEGORY, REASONS } from "../i18n";
@@ -46,6 +47,8 @@ export default function Explainability({ outage }: { outage: Outage }) {
   const [exp, setExp] = useState<Explanation | null>(null);
   const [loading, setLoading] = useState(false);
   const { decisions, decide, log, toast, notify, t, lang, me } = useApp();
+  const { can } = useAuth();
+  const readOnly = !can("decide");
   const en = lang === "en";
   const cat = (c: string) => CATEGORY[c][en ? 1 : 0];
   const dec = (d: Decision) => DECISION[d][en ? 1 : 0];
@@ -99,7 +102,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
       const i = shown.findIndex((x) => x.case_id === sel);
       if (ev.key === "ArrowDown" && i < shown.length - 1) { ev.preventDefault(); setSel(shown[i + 1].case_id); }
       if (ev.key === "ArrowUp" && i > 0) { ev.preventDefault(); setSel(shown[i - 1].case_id); }
-      if (ev.key === "Enter") { ev.preventDefault(); ask(); }
+      if (ev.key === "Enter" && !readOnly) { ev.preventDefault(); ask(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -109,7 +112,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
   return (
     <Page>
       <PageHead title={t("Alertes", "Alerts")} description={t("Le détecteur signale, l'assistant explique à partir des contributions SHAP, et vous décidez.", "The detector flags, the assistant explains from SHAP contributions, and you decide.")}
-        actions={<Badge tone="brand">{done} / {alerts.length} {t("traitées", "reviewed")}</Badge>} />
+        actions={<>{readOnly && <Badge tone="warning" dot>{t("Lecture seule", "Read-only")}</Badge>}<Badge tone="brand">{done} / {alerts.length} {t("traitées", "reviewed")}</Badge></>} />
 
       <div className="grid g-side">
         <Card className="" flat>
@@ -151,7 +154,7 @@ export default function Explainability({ outage }: { outage: Outage }) {
                 </div>
                 {a.question && <div style={{ padding: "0 24px 20px" }}><div className="question"><HelpCircle size={20} /><span>{t("Question de l'analyste", "Analyst question")} : « {a.question} »</span></div></div>}
                 <div className="card-foot">
-                  <button className="btn primary" onClick={ask} disabled={loading}><Sparkles size={18} />{loading ? t("Explication en cours…", "Explaining…") : t("Expliquer avec l'assistant", "Explain with the assistant")}</button>
+                  <button className="btn primary" onClick={ask} disabled={loading || readOnly} title={readOnly ? t("Rôle en lecture seule", "Read-only role") : undefined}><Sparkles size={18} />{loading ? t("Explication en cours…", "Explaining…") : t("Expliquer avec l'assistant", "Explain with the assistant")}</button>
                   <button className="btn" onClick={() => go("/assistant")}><MessagesSquare size={18} />{t("Poser une question", "Ask a question")}</button>
                 </div>
               </Card>
@@ -204,10 +207,10 @@ export default function Explainability({ outage }: { outage: Outage }) {
 
               <Card title={t("Votre décision", "Your decision")} description={t("L'assistant n'agit jamais sur un compte. La décision vous appartient et elle est tracée.", "The assistant never acts on an account. The decision is yours and it is logged.")}>
                 <div className="card-body decision-bar">
-                  <button className="btn danger" onClick={() => onDecide("fraude")}><XCircle size={18} />{t("Fraude confirmée", "Confirmed fraud")}</button>
-                  <button className="btn success" onClick={() => onDecide("legitime")}><CheckCircle2 size={18} />{t("Légitime", "Legitimate")}</button>
-                  <button className="btn" onClick={() => onDecide("escalade")}><ShieldAlert size={18} />{t("Escalader", "Escalate")}</button>
-                  <span className="muted t-sm" style={{ marginLeft: "auto" }}><Gavel size={14} style={{ verticalAlign: -2 }} /> {t("Passe à l'alerte suivante après la décision", "Moves to the next alert after the decision")}</span>
+                  <button className="btn danger" onClick={() => onDecide("fraude")} disabled={readOnly}><XCircle size={18} />{t("Fraude confirmée", "Confirmed fraud")}</button>
+                  <button className="btn success" onClick={() => onDecide("legitime")} disabled={readOnly}><CheckCircle2 size={18} />{t("Légitime", "Legitimate")}</button>
+                  <button className="btn" onClick={() => onDecide("escalade")} disabled={readOnly}><ShieldAlert size={18} />{t("Escalader", "Escalate")}</button>
+                  <span className="muted t-sm" style={{ marginLeft: "auto" }}><Gavel size={14} style={{ verticalAlign: -2 }} /> {readOnly ? t("Votre rôle consulte sans décider (séparation des tâches).", "Your role reviews without deciding (segregation of duties).") : t("Passe à l'alerte suivante après la décision", "Moves to the next alert after the decision")}</span>
                 </div>
               </Card>
             </motion.div>

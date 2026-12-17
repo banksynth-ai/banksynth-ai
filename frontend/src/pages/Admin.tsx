@@ -1,0 +1,198 @@
+// Administration: accounts, password-reset requests, sign-in history and the permission matrix.
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { Check, Copy, History, KeyRound, Lock, LockOpen, Search, ShieldCheck, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { ACTIONS, PAGES, ROLES, useAuth } from "../auth";
+import type { Action, Page as PageKey, Role, User } from "../auth";
+import { Avatar, Badge, ButtonGroup, Card, CountUp, Empty, FeaturedIcon, Page, PageHead } from "../components/ui";
+import type { Tone } from "../components/ui";
+import { useApp } from "../state";
+
+const STATUS: Record<User["status"], { fr: string; en: string; tone: Tone }> = {
+  active: { fr: "Actif", en: "Active", tone: "success" },
+  locked: { fr: "Verrouillé", en: "Locked", tone: "error" },
+  disabled: { fr: "Désactivé", en: "Disabled", tone: "gray" },
+};
+const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
+
+function TempPasswordModal({ who, pw, onClose }: { who: string; pw: string; onClose: () => void }) {
+  const { t } = useApp();
+  const [copied, setCopied] = useState(false);
+  return (
+    <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.div className="palette modal" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} role="dialog" aria-modal="true">
+        <FeaturedIcon icon={KeyRound} tone="success" size="lg" />
+        <h2 style={{ margin: "16px 0 4px" }}>{t("Mot de passe temporaire", "Temporary password")}</h2>
+        <p className="muted t-sm">{t(`Transmettez-le à ${who} par un canal interne. Il devra le changer à la prochaine connexion. Il ne sera plus affiché.`, `Give it to ${who} through an internal channel. They must change it at next sign-in. It will not be shown again.`)}</p>
+        <div className="temp-pw"><code>{pw}</code>
+          <button className="btn sm" onClick={() => { navigator.clipboard?.writeText(pw).catch(() => undefined); setCopied(true); }}>{copied ? <Check size={16} /> : <Copy size={16} />}{copied ? t("Copié", "Copied") : t("Copier", "Copy")}</button>
+        </div>
+        <button className="btn primary" style={{ width: "100%", marginTop: 16 }} onClick={onClose}>{t("Terminé", "Done")}</button>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function AddUserModal({ onClose, onDone }: { onClose: () => void; onDone: (name: string, pw: string) => void }) {
+  const { t, lang } = useApp();
+  const { addUser, users } = useAuth();
+  const [f, setF] = useState({ name: "", email: "", role: "analyst" as Role, team: "Anti-fraude · ouverture de compte" });
+  const dup = users.some((u) => u.email === f.email.trim().toLowerCase());
+  const ok = f.name.trim().length > 1 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email) && !dup;
+  return (
+    <motion.div className="scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.form className="palette modal" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+        onSubmit={async (e) => { e.preventDefault(); if (!ok) return; const pw = await addUser({ ...f, name: f.name.trim() }); onDone(f.name.trim(), pw); }}>
+        <div className="row" style={{ justifyContent: "space-between" }}><h2>{t("Nouvel utilisateur", "New user")}</h2><button type="button" className="btn ghost icon sm" onClick={onClose} aria-label={t("Fermer", "Close")}><X size={18} /></button></div>
+        <p className="muted t-sm" style={{ marginBottom: 16 }}>{t("Le compte reçoit un mot de passe temporaire à changer dès la première connexion.", "The account gets a temporary password to change at first sign-in.")}</p>
+        <div className="form-grid">
+          <label><span className="auth-label">{t("Nom complet", "Full name")}</span><span className="input"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required autoFocus /></span></label>
+          <label><span className="auth-label">Email</span><span className={`input ${dup ? "invalid" : ""}`}><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></span>{dup && <small className="field-error">{t("Adresse déjà utilisée", "Address already used")}</small>}</label>
+          <label><span className="auth-label">{t("Rôle", "Role")}</span>
+            <select className="select" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{(Object.keys(ROLES) as Role[]).map((r) => <option key={r} value={r}>{ROLES[r][lang]}</option>)}</select></label>
+          <label><span className="auth-label">{t("Équipe", "Team")}</span><span className="input"><input value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} /></span></label>
+        </div>
+        <button className="btn primary" style={{ width: "100%", marginTop: 20 }} disabled={!ok}><UserPlus size={18} />{t("Créer le compte", "Create the account")}</button>
+      </motion.form>
+    </motion.div>
+  );
+}
+
+export default function Admin() {
+  const { t, lang, log, toast } = useApp();
+  const { users, requests, history, user: me, resetPassword, setStatus, setRole } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get("tab") as "users" | "demandes" | "connexions" | "droits") || "users";
+  const [q, setQ] = useState("");
+  const [temp, setTemp] = useState<{ who: string; pw: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const pending = requests.filter((r) => r.status === "pending");
+  const rows = useMemo(() => users.filter((u) => !q || `${u.name} ${u.email} ${ROLES[u.role][lang]} ${u.team}`.toLowerCase().includes(q.toLowerCase())), [users, q, lang]);
+  const since24h = history.filter((h) => Date.now() - new Date(h.at).getTime() < 86_400_000);
+
+  const doReset = async (u: User) => {
+    const pw = await resetPassword(u.id);
+    log({ action: t("mot de passe réinitialisé", "password reset"), target: u.email, status: "ok" });
+    setTemp({ who: u.name, pw });
+  };
+  const doStatus = (u: User, s: User["status"]) => {
+    setStatus(u.id, s);
+    log({ action: s === "active" ? t("compte réactivé", "account re-enabled") : s === "disabled" ? t("compte désactivé", "account disabled") : t("compte verrouillé", "account locked"), target: u.email, status: "ok" });
+    toast({ tone: s === "active" ? "success" : "warning", title: `${u.name} : ${STATUS[s][lang].toLowerCase()}` });
+  };
+
+  return (
+    <Page>
+      <PageHead title={t("Administration", "Administration")} description={t("Comptes, rôles et sécurité d'accès. L'administrateur gère la plateforme mais ne prend aucune décision sur les alertes.", "Accounts, roles and access security. The administrator runs the platform but never decides on alerts.")}
+        actions={<button className="btn primary" onClick={() => setAdding(true)}><UserPlus size={18} />{t("Ajouter un utilisateur", "Add a user")}</button>} />
+
+      <div className="grid g-4 mb">
+        {[
+          { label: t("Comptes actifs", "Active accounts"), v: users.filter((u) => u.status === "active").length, icon: Users, tone: "brand" as const },
+          { label: t("Comptes verrouillés", "Locked accounts"), v: users.filter((u) => u.status === "locked").length, icon: Lock, tone: "error" as const },
+          { label: t("Demandes en attente", "Pending requests"), v: pending.length, icon: KeyRound, tone: "warning" as const },
+          { label: t("Connexions (24 h)", "Sign-ins (24 h)"), v: since24h.filter((h) => h.ok).length, icon: History, tone: "success" as const },
+        ].map((m) => (
+          <Card key={m.label}><div className="metric"><div className="metric-top" style={{ justifyContent: "flex-start", gap: 12 }}><FeaturedIcon icon={m.icon} tone={m.tone} /><span className="muted t-sm">{m.label}</span></div><div className="metric-value"><CountUp value={m.v} /></div></div></Card>
+        ))}
+      </div>
+
+      <Card>
+        <div className="card-head" style={{ alignItems: "center", flexWrap: "wrap" }}>
+          <ButtonGroup size="sm" value={tab} onChange={(v) => setParams({ tab: v })} options={[
+            { value: "users", label: t("Utilisateurs", "Users") },
+            { value: "demandes", label: `${t("Demandes", "Requests")}${pending.length ? ` (${pending.length})` : ""}` },
+            { value: "connexions", label: t("Connexions", "Sign-ins") },
+            { value: "droits", label: t("Matrice des droits", "Permission matrix") },
+          ]} />
+          {tab === "users" && <label className="input sm" style={{ width: 300 }}><Search size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Nom, email, rôle", "Name, email, role")} /></label>}
+        </div>
+
+        {tab === "users" && (
+          <div className="table-wrap"><table>
+            <thead><tr><th>{t("Utilisateur", "User")}</th><th>{t("Rôle", "Role")}</th><th>{t("Statut", "Status")}</th><th>{t("Dernière connexion", "Last sign-in")}</th><th style={{ textAlign: "right" }}>Actions</th></tr></thead>
+            <tbody>{rows.map((u) => (
+              <tr key={u.id}>
+                <td><div className="cell-id"><Avatar name={u.name} size="sm" tone="brand" /><div><b>{u.name}</b>{u.id === me?.id && <Badge tone="brand">{t("vous", "you")}</Badge>}<div className="t-xs muted">{u.email} · {u.team}</div></div></div></td>
+                <td>
+                  <select className="select sm" value={u.role} disabled={u.id === me?.id} aria-label={t("Rôle", "Role")}
+                    onChange={(e) => { setRole(u.id, e.target.value as Role); log({ action: t(`rôle changé en ${ROLES[e.target.value as Role].fr}`, `role changed to ${ROLES[e.target.value as Role].en}`), target: u.email, status: "ok" }); }}>
+                    {(Object.keys(ROLES) as Role[]).map((r) => <option key={r} value={r}>{ROLES[r][lang]}</option>)}
+                  </select>
+                </td>
+                <td><Badge tone={STATUS[u.status].tone} dot>{STATUS[u.status][lang]}</Badge>{u.mustChange && <span className="t-xs muted" style={{ display: "block" }}>{t("mdp temporaire", "temp. password")}</span>}</td>
+                <td className="num">{fmt(u.lastLogin)}</td>
+                <td><div className="row" style={{ justifyContent: "flex-end", gap: 4 }}>
+                  <button className="btn ghost sm" onClick={() => doReset(u)} title={t("Réinitialiser le mot de passe", "Reset password")}><KeyRound size={16} /></button>
+                  {u.status === "locked" && <button className="btn ghost sm" onClick={() => doStatus(u, "active")} title={t("Débloquer", "Unlock")}><LockOpen size={16} /></button>}
+                  {u.id !== me?.id && (u.status === "disabled"
+                    ? <button className="btn ghost sm" onClick={() => doStatus(u, "active")} title={t("Réactiver", "Re-enable")}><ShieldCheck size={16} /></button>
+                    : <button className="btn ghost sm" onClick={() => doStatus(u, "disabled")} title={t("Désactiver", "Disable")}><UserMinus size={16} /></button>)}
+                </div></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+
+        {tab === "demandes" && (requests.length === 0
+          ? <Empty icon={KeyRound} title={t("Aucune demande", "No requests")} text={t("Les demandes « mot de passe oublié » arrivent ici.", "« Forgot password » requests land here.")} />
+          : <div className="table-wrap"><table>
+            <thead><tr><th>{t("Reçue", "Received")}</th><th>Email</th><th>{t("Statut", "Status")}</th><th style={{ textAlign: "right" }}>Action</th></tr></thead>
+            <tbody>{requests.map((r) => {
+              const u = users.find((x) => x.id === r.userId);
+              return (
+                <tr key={r.id}>
+                  <td className="num">{fmt(r.at)}</td><td>{r.email}</td>
+                  <td>{r.status === "pending" ? <Badge tone="warning" dot>{t("En attente", "Pending")}</Badge> : r.status === "done" ? <Badge tone="success" dot>{t("Traitée", "Done")}</Badge> : <Badge tone="gray">{t("Adresse inconnue", "Unknown address")}</Badge>}</td>
+                  <td style={{ textAlign: "right" }}>{r.status === "pending" && u && <button className="btn sm primary" onClick={() => doReset(u)}><KeyRound size={16} />{t("Réinitialiser", "Reset")}</button>}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>)}
+
+        {tab === "connexions" && (history.length === 0
+          ? <Empty icon={History} title={t("Aucune connexion", "No sign-ins")} text={t("L'historique des connexions s'affichera ici.", "Sign-in history will show here.")} />
+          : <div className="table-wrap"><table>
+            <thead><tr><th>{t("Date", "Date")}</th><th>Email</th><th>{t("Résultat", "Result")}</th></tr></thead>
+            <tbody>{history.slice(0, 50).map((h) => (
+              <tr key={h.id}><td className="num">{fmt(h.at)}</td><td>{h.email}</td>
+                <td>{h.ok ? <Badge tone="success" dot>{t("Réussie", "Success")}</Badge> : <Badge tone="error" dot>{({ unknown: t("compte inconnu", "unknown account"), bad_password: t("mauvais mot de passe", "wrong password"), locked: t("compte verrouillé", "account locked"), locked_now: t("verrouillage (3e échec)", "locked (3rd failure)"), disabled: t("compte désactivé", "account disabled") } as Record<string, string>)[h.reason ?? ""] ?? t("échec", "failed")}</Badge>}</td></tr>
+            ))}</tbody>
+          </table></div>)}
+
+        {tab === "droits" && <PermissionMatrix />}
+      </Card>
+
+      <AnimatePresence>{temp && <TempPasswordModal who={temp.who} pw={temp.pw} onClose={() => setTemp(null)} />}</AnimatePresence>
+      <AnimatePresence>{adding && <AddUserModal onClose={() => setAdding(false)} onDone={(name, pw) => { setAdding(false); setTemp({ who: name, pw }); log({ action: t("compte créé", "account created"), target: name, status: "ok" }); }} />}</AnimatePresence>
+    </Page>
+  );
+}
+
+function PermissionMatrix() {
+  const { t, lang } = useApp();
+  const roles = Object.keys(ROLES) as Role[];
+  const pageNames: Record<PageKey, [string, string]> = {
+    dashboard: ["Tableau de bord", "Dashboard"], alertes: ["Alertes", "Alerts"], assistant: ["Assistant", "Assistant"], lab: ["Lab synthétique", "Synthetic lab"],
+    benchmark: ["Benchmark", "Benchmark"], ops: ["Exploitation et ROI", "Operations & ROI"], audit: ["Journal d'audit", "Audit log"],
+    parametres: ["Paramètres", "Settings"], admin: ["Administration", "Administration"], profil: ["Mon profil", "My profile"],
+  };
+  const actionNames: Record<Action, [string, string]> = {
+    explain: ["Demander une explication", "Request an explanation"], decide: ["Décider fraude / légitime", "Decide fraud / legitimate"],
+    block: ["Valider un blocage", "Sign off a block"], export_audit: ["Exporter le journal", "Export the log"], view_all_audit: ["Voir tout le journal", "See the whole log"],
+    manage_users: ["Gérer les comptes", "Manage accounts"], edit_settings: ["Modifier modèles et seuils", "Edit models and thresholds"], simulate_outage: ["Simuler une panne", "Simulate an outage"],
+  };
+  const cell = (ok: boolean, key: string) => <td key={key} style={{ textAlign: "center" }}>{ok ? <Check size={18} color="var(--success-500)" aria-label="oui" /> : <span className="muted">—</span>}</td>;
+  return (
+    <div className="table-wrap"><table className="matrix">
+      <thead><tr><th>{t("Page ou action", "Page or action")}</th>{roles.map((r) => <th key={r} style={{ textAlign: "center" }}><Badge tone={ROLES[r].tone}>{ROLES[r][lang]}</Badge></th>)}</tr></thead>
+      <tbody>
+        <tr className="group-row"><td colSpan={5}>{t("Pages", "Pages")}</td></tr>
+        {(Object.keys(PAGES) as PageKey[]).map((p) => <tr key={p}><td>{pageNames[p][lang === "fr" ? 0 : 1]}</td>{roles.map((r) => cell(PAGES[p].includes(r), r))}</tr>)}
+        <tr className="group-row"><td colSpan={5}>{t("Actions", "Actions")}</td></tr>
+        {(Object.keys(ACTIONS) as Action[]).map((a) => <tr key={a}><td>{actionNames[a][lang === "fr" ? 0 : 1]}</td>{roles.map((r) => cell(ACTIONS[a].includes(r), r))}</tr>)}
+      </tbody>
+    </table></div>
+  );
+}
