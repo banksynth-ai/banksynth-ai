@@ -1,6 +1,5 @@
 # Développement, entraînement et tests de la partie M3
 -r requirements-api.txt
-scikit-learn>=1.5,<2
 imbalanced-learn>=0.13,<1
 matplotlib>=3.8
 httpx2>=2            # client de test demandé par starlette récent

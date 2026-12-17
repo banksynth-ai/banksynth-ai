@@ -8,5 +8,7 @@ lightgbm>=4.5,<5
 numpy>=1.26,<3
 pandas>=2.2,<3        # pandas 3 change le type des colonnes texte et casse data/load.py (M1)
 pyarrow>=15
+scikit-learn>=1.5,<2  # quality gates de M1 (POST /generate)
+scipy>=1.11
 pyyaml>=6
 requests>=2.31

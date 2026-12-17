@@ -39,10 +39,13 @@ services:
       BANKSYNTH_SMTP_PASSWORD: ${BANKSYNTH_SMTP_PASSWORD:-}
       BANKSYNTH_SMTP_FROM: ${BANKSYNTH_SMTP_FROM:-BankSynth AI <no-reply@banksynth.local>}
       BANKSYNTH_APP_URL: ${BANKSYNTH_APP_URL:-http://localhost:8501}
+      # Quality gates de M1. Sans Base.csv dans ce dossier, le verdict est « non_evalue ».
+      BANKSYNTH_GATES: ${BANKSYNTH_GATES:-banksynth.ops.gates_m1:GatesM1}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - synthetique:/app/data/synthetic
+      - ${BANKSYNTH_DOSSIER_DONNEES:-./data/raw}:/app/data/raw:ro
     ports:
       - "127.0.0.1:${PORT_API:-8000}:8000"
     depends_on:

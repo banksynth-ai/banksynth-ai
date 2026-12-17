@@ -1,0 +1,59 @@
+# Essai de bout en bout avec de vrais modèles, sur une machine GitHub (dépôt public : gratuit).
+# Utile à ceux dont le PC n'a pas assez de mémoire pour Ollama. Ce n'est PAS le VPS.
+# Lancement : onglet Actions > Mesure LLM > Run workflow.
+name: Mesure LLM
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/mesure_llm.yml
+      - scripts/m3_mesurer_explain.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesure-llm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-*.txt
+      - run: pip install -r requirements-m3.txt
+      - name: Machine
+        run: |
+          echo "MACHINE=GitHub Actions, $(nproc) vCPU, $(free -g | awk '/Mem/{print $2}') Go, $(lscpu | sed -n 's/^Model name: *//p')" | tee -a "$GITHUB_ENV"
+          df -h /
+      - name: Ollama et les trois modèles
+        run: |
+          docker run -d --name ollama -p 11434:11434 -e OLLAMA_KEEP_ALIVE=-1 ollama/ollama
+          timeout 60 sh -c 'until curl -sf localhost:11434/api/tags; do sleep 1; done'
+          for m in qwen2.5:1.5b mistral:7b qwen2.5:7b; do docker exec ollama ollama pull "$m" 2>&1 | tail -1; done
+      - name: API et PostgreSQL
+        run: docker compose up -d --build --wait postgres api
+      - name: Test final (le même que sur le VPS)
+        run: python scripts/m3_tester_vps.py --api http://localhost:8000
+      - name: Mesures
+        run: >-
+          python scripts/m3_mesurer_explain.py --n 30 --n-seul 10
+          --machine "$MACHINE" --sortie explain_llm.json
+      - if: always()
+        run: |
+          [ -f explain_llm.json ] && { echo '```json'; cat explain_llm.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          curl -s localhost:8000/metrics | python -m json.tool --no-ensure-ascii || true
+          docker compose logs api | tail -60
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explain_llm
+          path: explain_llm.json
+          if-no-files-found: ignore
