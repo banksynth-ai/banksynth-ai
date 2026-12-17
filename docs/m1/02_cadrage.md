@@ -45,7 +45,7 @@ Trois scénarios, détaillés dans `docs/m1/business.md`.
 | Scénario | Ce qui change | Gain net / an | Coût année 1 | ROI |
 |---|---|---|---|---|
 | Pessimiste | 2 min gagnées, 1 min de relecture, +0,5 pt de rappel, 300 € / fraude | 76 147 € | 210 000 € | −64 % |
-| Central | 3 min, 0,5 min, +2 pts, 500 € / fraude | 279 269 € | 160 000 € | +75 % |
+| Central | 3 min, 0,5 min, +2 pts, 500 € / fraude | 279 265 € (dossier : 279 269 €) | 160 000 € | +74,5 % (dossier : +75 %) |
 | Optimiste | 4 min, 0,5 min, +3 pts, 800 € / fraude | 533 220 € | 130 000 € | +310 % |
 
 Le gain de rappel et la perte par fraude dominent le résultat (H1). Le scénario pessimiste est négatif, et le rapport le dit.
