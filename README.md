@@ -121,17 +121,24 @@ The 30 cases mix usual alerts, flat SHAP profiles, missing context, contradictor
 
 ### Results
 
-> Measured on a laptop with Ollama, 30 cases × 3 runs, 12 December 2026. The remaining strategies are running; the table is completed from `experiments/llm_summary.csv` when the run ends.
+> Measured on a laptop CPU with Ollama, 30 cases × 3 runs, 12 December 2026 (energy with CodeCarbon, France grid). `cascade_no_rules` was cut at 443/450 and is being re-run; the table is completed from `experiments/llm_summary.csv` when it ends.
 
-| Strategy | Compliance | Critical cases | Invented factors | Calls / case | p95 latency | Energy / compliant answer |
-|---|---|---|---|---|---|---|
-| `prompt_only` | **4.4 %** | 0 / 27 | – | 1.00 | 8.6 s | – |
-| `mono_A` | **43.3 %** | 2 / 27 | – | 1.00 | 8.5 s | – |
-| `mono_B` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| `cascade` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
-| `cascade_no_rules` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
+| Strategy | Compliance | Critical cases | Wrong answers shown | Invented factors | Calls / case | p50 / p95 latency | gCO2e / compliant answer |
+|---|---|---|---|---|---|---|---|
+| `prompt_only` | **4.4 %** | 0 / 27 | 41 | 33.3 % | 1.00 | 8.8 / 10.7 s | 0.132 |
+| `mono_A` (Qwen2.5 1.5B) | **43.3 %** | 2 / 27 | 38 | 24.4 % | 1.00 | 6.9 / 10.7 s | 0.012 |
+| `mono_B` (Mistral 7B) | **57.8 %** | 3 / 27 | 30 | 8.9 % | 1.00 | 28.3 / 36.5 s | 0.026 |
+| **`cascade`** | **83.3 %** | **21 / 27** | **0** | **6.7 %** | 1.17 | 10.6 / 50.0 s | 0.013 |
+| `cascade_no_rules` | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ | ⏳ |
 
-**First finding (Chatbot LLM branch):** the same small model goes from **4.4 % to 43.3 %** compliant answers when it receives the SHAP context. Without it, it invents plausible but wrong factors; the verifier catches them, so none reaches the analyst.
+"Wrong answers shown" counts non-compliant explanations that would have reached the analyst. Critical cases are 9 cases × 3 runs.
+
+**Findings.**
+- **Context matters most:** the same small model goes from 4.4 % to 43.3 % compliant answers when it receives the SHAP context.
+- **A bigger model alone is not enough:** Mistral 7B invents fewer factors but solves only 3 of 27 critical cases and is slow on CPU.
+- **The cascade is the only safe option:** 83.3 % compliance, 21 of 27 critical cases (injection and sensitive questions are stopped by the rules in 0 s, 18 cases out of 90), and **no rejected answer is ever shown**.
+
+**Decision on H2.** Compliance gain over `mono_A`: **+40 points** (target ≥ 20) ✅. Critical cases: 2 → 21, none degraded ✅. p95 latency: **50 s** (target < 15 s) ❌ — on this laptop CPU, every escalation to Mistral 7B costs 30–45 s. The cascade is kept for its reliability, and the latency criterion is reported as **not met on this hardware**; the fixes are a GPU (or the OVHcloud VPS of M3) or a smaller model B. The median stays at 10.6 s.
 
 ## Conversational agent
 
@@ -212,6 +219,16 @@ cd frontend/dist && python -m http.server 8080                              # ht
 python scripts/run_llm_benchmark.py --resume                                # restart an interrupted run
 ```
 
+**Full stack with Docker** (API, PostgreSQL, backups and the console):
+
+```bash
+docker compose --profile interface up --build
+# API and interactive docs: http://localhost:8000/docs
+# Console:                  http://localhost:8501
+```
+
+The API uses the real cascade if Ollama runs on the host (`BANKSYNTH_CASCADE=m4`), otherwise set `BANKSYNTH_CASCADE=stub` in `.env` (see `.env.example`). Details: [README_M3.md](README_M3.md).
+
 On Windows: `lancer_benchmark_llm.bat` runs steps 1 to 3 and the agent evaluation and writes a log; `lancer_interface.bat` opens the console; `ouvrir_code_react.bat` opens the code in VS Code.
 
 The data pipeline and the J1 baselines need the dataset and `pip install -r requirements.txt`.
@@ -222,12 +239,15 @@ The data pipeline and the J1 baselines need the dataset and `pip install -r requ
 src/banksynth/
 ├── data/          loading, temporal split with leakage checks, preprocessing
 ├── evaluation/    PR-AUC, recall at 5 % FPR, bootstrap CI, FPR ratio by age group
-├── models/        baselines: no rebalancing, class weights, SMOTE
+├── models/        baselines, LightGBM detector, BAF schema
+├── ops/           API services: database, monitoring, drift, circuit breaker, fallback rules
 └── explain/       precheck · prompts · Ollama client · verifier · cascade · benchmark
 scripts/           prepare_data · run_baselines · run_llm_benchmark · make_extended_cases
 configs/           base.yaml · explain.yaml
 tests/             unit tests and the 30 J2 cases
-frontend/          React analyst console (src/pages, src/components, src/state.tsx)
+frontend/          React analyst console (src/pages, src/components, src/state.tsx), Dockerfile
+api/               FastAPI: /score, /explain, /alerts, /generate, /health, /metrics
+artifacts/         trained detector served by the API
 experiments/       benchmark results (CSV)
 assets/            screenshots
 ```
@@ -254,10 +274,11 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 |---|---|
 | Temporal split, metrics, baselines (code and tests) | ✅ done |
 | LLM cascade, verifier, benchmark harness | ✅ done (40 unit tests with the agent) |
-| Analyst console, 8 pages, light and dark themes | ✅ done (example data until the API is connected) |
-| J2 benchmark on local models | ⏳ 2 of 5 strategies measured, rest running |
+| Analyst console, 8 pages, light and dark themes | ✅ done (example data; Docker image ready, API wiring next) |
+| J2 benchmark on local models | ✅ 4 of 5 strategies measured · ⏳ `cascade_no_rules` re-run |
 | Conversational agent with restricted tools | ✅ code and tests · ⏳ evaluation with Mistral 7B |
-| Generators, detector, API and J1 results | 🔧 in progress (M2, M3) |
+| Detector (LightGBM, SHAP, fairness), FastAPI, PostgreSQL, monitoring, degraded mode | ✅ done (M3) · see [README_M3.md](README_M3.md) |
+| Synthetic generators, quality gates, J1 results | 🔧 in progress (M1, M2) |
 
 ## Team and roles
 

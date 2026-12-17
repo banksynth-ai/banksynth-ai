@@ -60,22 +60,21 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # EMPLACEMENT pour l'interface Streamlit de M4 : app/main.py est à fournir par M4.
-  # Une fois le fichier présent : docker compose --profile interface up
+  # Console React de M4 (frontend/). nginx relaie /api/* vers le service api.
+  # Démarrage : docker compose --profile interface up --build
+  # VITE_DEMO=true (défaut) : données de démonstration intégrées ; false : appelle l'API.
   interface:
-    image: python:3.12-slim
+    build:
+      context: ./frontend
+      args:
+        VITE_DEMO: ${VITE_DEMO:-true}
     profiles: ["interface"]
-    working_dir: /app
-    command: sh -c "pip install -q streamlit requests && streamlit run app/main.py --server.address=0.0.0.0"
-    environment:
-      BANKSYNTH_API_URL: http://api:8000
-    volumes:
-      - ./app:/app/app:ro
     ports:
-      - "127.0.0.1:${PORT_INTERFACE:-8501}:8501"
+      - "127.0.0.1:${PORT_INTERFACE:-8501}:80"
     depends_on:
       api:
         condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata:

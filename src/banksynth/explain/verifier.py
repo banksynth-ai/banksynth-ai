@@ -40,7 +40,7 @@ def _same_value(a, b) -> bool:
 
 def _extract_json(raw: str) -> dict | None:
     raw = raw.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.S)
+    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL)
     if fence:
         raw = fence.group(1)
     try:

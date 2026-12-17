@@ -20,9 +20,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from banksynth.explain.benchmark import load_cases, run_benchmark  # noqa: E402
-from banksynth.explain.cascade import STRATEGIES  # noqa: E402
-from banksynth.explain.llm import MockClient, OllamaClient  # noqa: E402
+from banksynth.explain.benchmark import load_cases, run_benchmark
+from banksynth.explain.cascade import STRATEGIES
+from banksynth.explain.llm import MockClient, OllamaClient
 
 
 def main(argv=None) -> int:

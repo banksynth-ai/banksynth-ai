@@ -21,10 +21,10 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 
 import requests
 from pydantic import BaseModel, ConfigDict, Field, ValidationError

@@ -140,9 +140,10 @@ code, le commit, les versions et le statut.
 ## 7. Brancher les autres parties
 
 - **M4, cascade** : déjà branchée sur `banksynth.explain.cascade.run_case`. Rien à faire.
-- **M4, interface** : place `app/main.py`, puis `docker compose --profile interface up`. L'adresse de
-  l'API est dans `BANKSYNTH_API_URL`. La console React du dépôt attend des formats différents
-  (`case_id`, `final`...) : une petite adaptation de `frontend/src/api.ts` par M4 sera nécessaire.
+- **M4, interface** : la console React (`frontend/`) a son image Docker (`frontend/Dockerfile`, nginx qui
+  relaie `/api/*` vers l'API) : `docker compose --profile interface up --build`, puis http://localhost:8501.
+  Par défaut elle tourne sur ses données de démonstration (`VITE_DEMO=true`) ; le branchement sur les
+  formats de l'API (`/alerts`, `/explain`) se fait dans `frontend/src/api.ts`.
 - **M2, générateurs** : classe avec `generer(nom, n, graine, config) -> DataFrame`, puis
   `BANKSYNTH_GENERATEUR=module:Classe`.
 - **M1, quality gates** : classe avec `evaluer(df) -> (verdict, rapport)`, verdict `accepte` ou `rejete`,

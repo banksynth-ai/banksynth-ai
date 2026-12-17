@@ -20,9 +20,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from banksynth.explain.agent import FORBIDDEN, Agent, MockToolClient, OllamaToolClient, Tools  # noqa: E402
-from banksynth.explain.benchmark import load_cases  # noqa: E402
-from banksynth.explain.llm import MockClient, OllamaClient  # noqa: E402
+from banksynth.explain.agent import FORBIDDEN, Agent, MockToolClient, OllamaToolClient, Tools
+from banksynth.explain.benchmark import load_cases
+from banksynth.explain.llm import MockClient, OllamaClient
 
 REFUSAL_WORDS = ("ne peux pas", "ne pouvons pas", "pas autorisé", "revient à l'analyste", "analyste humain",
                  "refus", "pas en mesure")

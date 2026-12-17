@@ -377,3 +377,13 @@ tr.clickable { cursor: pointer; }
   .setting { grid-template-columns: 1fr; gap: 12px; }
   .trace { grid-template-columns: 1fr; gap: 12px; } .trace li::after { display: none; }
 }
+
+/* Barres de défilement fines, aux couleurs du thème */
+* { scrollbar-width: thin; scrollbar-color: var(--gray-300) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--gray-300); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--gray-400); }
+::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+[data-theme="dark"] * { scrollbar-color: #333741 transparent; }
+[data-theme="dark"] ::-webkit-scrollbar-thumb { background-color: #333741; }

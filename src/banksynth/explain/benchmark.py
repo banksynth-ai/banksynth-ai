@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import csv
 import json
-import statistics
 import time
 from datetime import datetime
 from pathlib import Path
