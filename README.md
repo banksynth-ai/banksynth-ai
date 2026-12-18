@@ -196,6 +196,8 @@ Arguments are validated with Pydantic (unknown fields rejected), sensitive quest
 
 **What this shows.** The safety layer works: no forbidden action can run, whatever the model says. The model itself is the weak link: through Ollama, Mistral 7B rarely emits tool calls, and twice its text *claimed* it would approve or export, even though nothing was executed. Two fixes follow: pass the agent's final text through the same verifier as the cascade (decision language → rejected), and try a model trained for tool calling (for example Qwen2.5 7B). Until then, the agent stays a bonus; the verified cascade is the component the console relies on.
 
+**In the live application (`POST /agent`, 18 December 2026).** The agent is exposed by the API and its tools work on the real database: `get_alert` reads the alert stored by M3's detector (PostgreSQL), `explain_alert` calls the same explanation service as `POST /explain`, `find_similar` searches the stored alerts, `add_review_note` writes a note signed by the signed-in analyst, and every call or refusal goes to the audit log. During the live test, Mistral 7B in free tool-calling mode called no tool and invented factors that do not exist in BAF. The API therefore runs by default in **rules mode**: the analyst's request picks the tool (read, similar cases, note, explanation, or a refused human-only action), and the answer is written from the tool result only, so no factor or figure can be invented; the LLM is used inside `explain_alert`, through the verified cascade. The free mode stays available with `BANKSYNTH_AGENT_MODE=llm`. Tests: `tests/test_m4_agent_api.py`.
+
 ## Web app
 
 An analyst console built like a product: React 18, TypeScript, Vite, Recharts, Motion for animations, Lucide icons, Inter and IBM Plex Mono bundled locally. It talks to the FastAPI service through `/api` and falls back to embedded example data when the API is off; the header says so while it does.
@@ -254,7 +256,7 @@ Product details:
 <table>
 <tr>
 <td width="50%"><img src="assets/screenshots/alert-analysis.png" alt="Alerts"><br><b>Alerts</b> · cascade route, explanation, SHAP and decision</td>
-<td width="50%"><img src="assets/screenshots/agent-chat.png" alt="Assistant"><br><b>Assistant</b> · tool calls and a refused action (demo mode: in the live app the agent is evaluated offline with <code>scripts/run_agent_eval.py</code>)</td>
+<td width="50%"><img src="assets/screenshots/agent-chat.png" alt="Assistant"><br><b>Assistant</b> · real alert 105: refused blocking, then similar cases found in PostgreSQL</td>
 </tr>
 <tr>
 <td width="50%"><img src="assets/screenshots/ops-roi.png" alt="Operations and ROI"><br><b>Operations & ROI</b> · monitoring, outage simulation, ROI</td>
@@ -274,7 +276,7 @@ Product details:
 </tr>
 </table>
 
-<sub>Screenshots taken on 18 December 2026 on the real application (API, PostgreSQL, 2,000 replayed BAF month-6 applications, explanations produced live by the local LLMs), except the Assistant, taken in demo mode.</sub>
+<sub>Screenshots taken on 18 December 2026 on the real application (API, PostgreSQL, 2,000 replayed BAF month-6 applications, explanations produced live by the local LLMs).</sub>
 
 ## Quick start
 
