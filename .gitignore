@@ -34,6 +34,7 @@ docs/*
 !docs/runbook.md
 !docs/readiness.md
 !docs/contributions.md
+!docs/manifeste_donnees.md
 *_log.txt
 
 # LLM benchmark

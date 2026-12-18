@@ -32,6 +32,8 @@ Master 2 AI engineering project · ECE Paris · 2026 · team of 4
 | One-page summary (FR: team, who did what, problem, solution, results) | [`reports/BankSynth_AI_Fiche_synthese.pdf`](reports/BankSynth_AI_Fiche_synthese.pdf) · [.docx](reports/BankSynth_AI_Fiche_synthese.docx) |
 | Detailed technical report (all tables and ablations) | [`reports/annexes/RAPPORT_DETAILLE.md`](reports/annexes/RAPPORT_DETAILLE.md) |
 | Contributions and commits per member | [`docs/contributions.md`](docs/contributions.md) |
+| Data manifest (source, licence, SHA-256, temporal split, frozen test sets) | [`docs/manifeste_donnees.md`](docs/manifeste_donnees.md) |
+| Readiness checklist (GO under conditions) and runbook | [`docs/readiness.md`](docs/readiness.md) · [`docs/runbook.md`](docs/runbook.md) |
 
 Diagrams used in the report (architecture, database class diagram, LLM cascade, J1 protocol, J2 benchmark, ROI, outage cost): [`assets/diagrams/`](assets/diagrams/).
 
