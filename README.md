@@ -254,7 +254,7 @@ Product details:
 <table>
 <tr>
 <td width="50%"><img src="assets/screenshots/alert-analysis.png" alt="Alerts"><br><b>Alerts</b> · cascade route, explanation, SHAP and decision</td>
-<td width="50%"><img src="assets/screenshots/agent-chat.png" alt="Assistant"><br><b>Assistant</b> · tool calls and a refused action</td>
+<td width="50%"><img src="assets/screenshots/agent-chat.png" alt="Assistant"><br><b>Assistant</b> · tool calls and a refused action (demo mode: in the live app the agent is evaluated offline with <code>scripts/run_agent_eval.py</code>)</td>
 </tr>
 <tr>
 <td width="50%"><img src="assets/screenshots/ops-roi.png" alt="Operations and ROI"><br><b>Operations & ROI</b> · monitoring, outage simulation, ROI</td>
@@ -264,7 +264,17 @@ Product details:
 <td width="50%"><img src="assets/screenshots/command-palette.png" alt="Command palette"><br><b>Command palette</b> · Ctrl K</td>
 <td width="50%"><img src="assets/screenshots/overview-dark.png" alt="Dark theme"><br><b>Dark theme</b></td>
 </tr>
+<tr>
+<td width="50%"><img src="assets/screenshots/home.png" alt="Home page"><br><b>Home page</b> · public presentation of the platform</td>
+<td width="50%"><img src="assets/screenshots/signin.png" alt="Sign-in"><br><b>Sign-in</b> · staff access, forgot password by e-mail</td>
+</tr>
+<tr>
+<td width="50%"><img src="assets/screenshots/admin.png" alt="Administration"><br><b>Administration</b> · accounts, roles, lock-out, sent e-mails</td>
+<td width="50%"><img src="assets/screenshots/alert-analysis-dark.png" alt="Alerts, dark theme"><br><b>Alerts</b> · dark theme</td>
+</tr>
 </table>
+
+<sub>Screenshots taken on 18 December 2026 on the real application (API, PostgreSQL, 2,000 replayed BAF month-6 applications, explanations produced live by the local LLMs), except the Assistant, taken in demo mode.</sub>
 
 ## Quick start
 
