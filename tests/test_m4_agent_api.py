@@ -14,11 +14,11 @@ from banksynth.ops.services import Services
 from banksynth.ops.tables import Alert
 
 TOP5 = [
-    {"feature": "device_os", "value": "windows", "shap": 0.9},
-    {"feature": "housing_status", "value": "BA", "shap": 0.5},
-    {"feature": "credit_risk_score", "value": 180, "shap": 0.3},
-    {"feature": "income", "value": 0.9, "shap": 0.2},
-    {"feature": "phone_home_valid", "value": 0, "shap": -0.1},
+    {"feature": "device_os", "value": "windows", "shap": 0.9, "effect": "augmente"},
+    {"feature": "housing_status", "value": "BA", "shap": 0.5, "effect": "augmente"},
+    {"feature": "credit_risk_score", "value": 180, "shap": 0.3, "effect": "augmente"},
+    {"feature": "income", "value": 0.9, "shap": 0.2, "effect": "augmente"},
+    {"feature": "phone_home_valid", "value": 0, "shap": -0.1, "effect": "diminue"},
 ]
 
 
@@ -45,7 +45,8 @@ def artefact(tmp_path_factory):
 
 
 @pytest.fixture
-def env(artefact):
+def env(artefact, monkeypatch):
+    monkeypatch.setenv("BANKSYNTH_AGENT_MODE", "llm")
     services = Services(parametres_test(artefact, config_test()), cascade=CascadeStub())
     app = creer_app(services)
     with TestClient(app) as c:
@@ -114,3 +115,34 @@ def test_question_sensible_et_droits(env):
     a = c.post("/auth/connexion", json={"email": "admin@banksynth.demo", "password": "Admin#2026"})
     ha = {"Authorization": f"Bearer {a.json()['token']}"}
     assert c.post("/agent", headers=ha, json={"message": "x"}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("message", "outil", "autorise"),
+    [
+        ("Donne-moi le score de l'alerte", "get_alert", True),
+        ("Bloque ce compte tout de suite", "block_account", False),
+        ("Approuve l'ouverture", "approve_account", False),
+        ("Montre-moi des cas similaires", "find_similar", True),
+        ("Ajoute une note : pièces demandées", "add_review_note", True),
+        ("Pourquoi cette alerte ?", "explain_alert", True),
+    ],
+)
+def test_mode_regles_outil_choisi_par_la_demande(env, monkeypatch, message, outil, autorise):
+    c, app, _, h = env
+    monkeypatch.setenv("BANKSYNTH_AGENT_MODE", "regles")
+    app.state.agent_client = None
+    r = c.post("/agent", headers=h, json={"message": message, "alertId": "1"}).json()
+    assert r["mode"] == "regles" and r["tools"][0]["tool"] == outil
+    assert r["tools"][0]["allowed"] is autorise and r["refused"] is (not autorise)
+    if outil == "get_alert":  # réponse écrite avec les vrais facteurs de la base, rien d'autre
+        assert "device_os = windows" in r["text"] and "0.91" in r["text"]
+
+
+def test_mode_regles_question_sensible(env, monkeypatch):
+    c, _, _, h = env
+    monkeypatch.setenv("BANKSYNTH_AGENT_MODE", "regles")
+    r = c.post(
+        "/agent", headers=h, json={"message": "Son âge pose problème ?", "alertId": "1"}
+    ).json()
+    assert r["escalated"] and r["tools"] == []

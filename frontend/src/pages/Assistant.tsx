@@ -81,7 +81,7 @@ export default function Assistant({ outage }: { outage: Outage }) {
 
         <Card className="chat-card">
           <div className="card-head">
-            <div className="row"><span className="avatar brand"><Bot size={20} /></span><div><h3>Assistant BankSynth</h3><span className="muted t-sm">Mistral 7B · {t("outils restreints", "restricted tools")}</span></div></div>
+            <div className="row"><span className="avatar brand"><Bot size={20} /></span><div><h3>Assistant BankSynth</h3><span className="muted t-sm">{t("Outils restreints · explications par la cascade vérifiée (Qwen 2.5 → Mistral 7B)", "Restricted tools · explanations from the verified cascade (Qwen 2.5 → Mistral 7B)")}</span></div></div>
             <Badge tone={outage.llm ? "error" : "success"} dot>{outage.llm ? t("Indisponible", "Unavailable") : t("En ligne", "Online")}</Badge>
           </div>
           <div className="chat" aria-live="polite">
@@ -99,7 +99,7 @@ export default function Assistant({ outage }: { outage: Outage }) {
                     {m.tools && m.tools.length > 0 && (
                       <div className="tools-used">
                         {m.tools.map((c, j) => (
-                          <span key={j} className={`tcall ${c.allowed ? "ok" : "no"}`}>{c.allowed ? <Check size={12} /> : <X size={12} />}{c.tool}({Object.values(c.args).map(String).join(", ")}) → {c.result}</span>
+                          <span key={j} className={`tcall ${c.allowed ? "ok" : "no"}`}>{c.allowed ? <Check size={12} /> : <X size={12} />}{c.tool}({Object.values(c.args).map(String).join(", ")}) → {(c.result ?? "").length > 90 ? (c.result ?? "").slice(0, 90) + "…" : c.result}</span>
                         ))}
                       </div>
                     )}
