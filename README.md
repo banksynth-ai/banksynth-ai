@@ -24,6 +24,21 @@ Master 2 AI engineering project · ECE Paris · 2026 · team of 4
 
 ---
 
+## Deliverables
+
+| Document | File |
+|---|---|
+| Final report (FR, 13 pages: problem, models, protocol, results, industrialisation, Green AI, business case, who did what) | [`reports/BankSynth_AI_Rapport_final.pdf`](reports/BankSynth_AI_Rapport_final.pdf) · [.docx](reports/BankSynth_AI_Rapport_final.docx) |
+| One-page summary (FR: team, who did what, problem, solution, results) | [`reports/BankSynth_AI_Fiche_synthese.pdf`](reports/BankSynth_AI_Fiche_synthese.pdf) · [.docx](reports/BankSynth_AI_Fiche_synthese.docx) |
+| Detailed technical report (all tables and ablations) | [`reports/annexes/RAPPORT_DETAILLE.md`](reports/annexes/RAPPORT_DETAILLE.md) |
+| Contributions and commits per member | [`docs/contributions.md`](docs/contributions.md) |
+
+Diagrams used in the report (architecture, database class diagram, LLM cascade, J1 protocol, J2 benchmark, ROI, outage cost): [`assets/diagrams/`](assets/diagrams/).
+
+<p align="center"><img src="assets/diagrams/base_de_donnees.png" alt="PostgreSQL class diagram" width="520"></p>
+
+---
+
 ## Highlights
 
 - **A cascade of two local LLMs** (Qwen2.5 1.5B, then Mistral 7B only when needed) that explains a fraud alert from its SHAP contributions, in French, for a human analyst.
@@ -155,7 +170,7 @@ Can synthetic frauds help the detector more than simple rebalancing? Five ways t
 | TVAE | VAE (SDV) | 0.99 | 0.39 | 0.188 | 50.8 % | 0.073 |
 | **TabDDPM** (ours, Gaussian + multinomial diffusion) | **diffusion** | **0.38** ✅ | **0.17** ✅ | 0.215 | 51.8 % | **0.181** |
 
-**Decision on H1: rejected.** TabDDPM is by far the most faithful generator (passes fidelity, realism and privacy, 0 exact copy) and a detector trained on its frauds **only** keeps 83 % of the real PR-AUC, but adding synthetic frauds never beats the detector trained without rebalancing (TabDDPM gain −0.004, 95 % CI [−0.007, +0.002], 0 of 5 seeds). Full tables, gates and figures: [`experiments/j1/summary.md`](experiments/j1/summary.md); report: [`reports/RAPPORT_FINAL.md`](reports/RAPPORT_FINAL.md).
+**Decision on H1: rejected.** TabDDPM is by far the most faithful generator (passes fidelity, realism and privacy, 0 exact copy) and a detector trained on its frauds **only** keeps 83 % of the real PR-AUC, but adding synthetic frauds never beats the detector trained without rebalancing (TabDDPM gain −0.004, 95 % CI [−0.007, +0.002], 0 of 5 seeds). Full tables, gates and figures: [`experiments/j1/summary.md`](experiments/j1/summary.md); report: [`reports/annexes/RAPPORT_DETAILLE.md`](reports/annexes/RAPPORT_DETAILLE.md).
 
 ```bash
 pip install -r requirements-j1.txt && pip install -e .

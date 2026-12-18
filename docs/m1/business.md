@@ -86,7 +86,7 @@ Le gain de rappel (0,5 à 3 pts) et la perte moyenne par fraude (300 à 800 €)
 | Fraudes par an | 14 220 | **≈ 16 540** (calculé : 11 029 fraudes ÷ 8 mois × 12) | idem |
 | Gain de rappel dû aux fraudes synthétiques | +2 pts (hypothèse H1) | **0** : H1 rejetée, −0,13 pt ± 1,26 (mesuré) | `experiments/j1/summary.md` |
 | Alertes avec explication vérifiée | 100 % | **83,3 %** (mesuré) | `experiments/llm_summary.csv` |
-| Gain net par an | 279 265 € | **114 142 €** (calculé) | `reports/RAPPORT_FINAL.md`, section 7 |
+| Gain net par an | 279 265 € | **114 142 €** (calculé) | `reports/annexes/RAPPORT_DETAILLE.md`, section 7 |
 | ROI année 1 | +74,5 % | **−28,7 %** (calculé) | idem |
 | ROI sur 3 ans | +249 % | **+42,7 %** (calculé) | idem |
 

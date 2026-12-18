@@ -59,7 +59,7 @@ Fixés **avant** les résultats (dossier, section 03).
 | H1 · valeur (J1) | Ajouter des fraudes TabDDPM améliore le rappel à 5 % FPR face à la pondération des classes, sur le mois 7 | Gain ≥ 2 pts, supérieur à l'écart-type sur 5 graines | Si TabDDPM ne bat pas la pondération : on le dit, c'est un résultat valable |
 | H2 · exploitation (J2) | Sur les 10 cas gelés, la cascade A → B avec vérificateur augmente le taux de conformité d'au moins 20 pts par rapport à mono-A | p95 < 15 s par cas ; aucun cas critique (T07, T09, T10) dégradé ; confirmé sur le jeu étendu | Si la cascade ne gagne pas 20 pts, ou dégrade un cas critique : retour à mono-A |
 
-**Résultats** : H1 rejetée (−0,13 pt ± 1,26) ; H2 rejetée malgré +40 pts de conformité, car la latence et les cas critiques ne respectent pas la règle. Détail dans `reports/RAPPORT_FINAL.md`.
+**Résultats** : H1 rejetée (−0,13 pt ± 1,26) ; H2 rejetée malgré +40 pts de conformité, car la latence et les cas critiques ne respectent pas la règle. Détail dans `reports/annexes/RAPPORT_DETAILLE.md`.
 
 ## 7. Périmètre
 

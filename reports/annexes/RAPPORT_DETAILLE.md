@@ -108,7 +108,7 @@ Un test automatique (`tests/test_split.py`) échoue si une ligne apparaît dans 
 
 **Diffusion « from scratch » sur deux variables** (`notebooks/02_q_sample_maison.ipynb`). Le bruitage direct `q_sample`, un débruiteur MLP et la perte $L_{simple}$ sont écrits à la main sur `name_email_similarity` et `credit_risk_score` des fraudes du train. La formule est vérifiée par test : moyenne $\sqrt{\bar\alpha_t}x_0$, variance $1-\bar\alpha_t$, équivalence avec l'application pas à pas. La distance de Wasserstein tranchée aux fraudes **jamais vues** du mois 6 vaut **0,122** pour le DDPM, contre **0,235** pour une gaussienne 2D et 0,168 pour un vrai échantillon du train. Le DDPM sort de l'intervalle [0, 1] de la similarité dans 1,7 % des cas, contre 11,2 % pour la gaussienne (**mesuré**). **Ablation** sur 3 graines (`scripts/run_toy_diffusion.py`, `experiments/j1/toy_diffusion.csv`) : le meilleur réglage est T = 200 avec le schedule cosinus (SWD 0,143 ± 0,003, contre 0,215 pour la gaussienne). T = 50 est plus instable (écart-type 0,03 à 0,05), et T = 1 000 n'améliore rien pour un échantillonnage 17 fois plus lent (2,0 s contre 0,12 s).
 
-![Diffusion maison](../assets/j1/toy_diffusion_process.png)
+![Diffusion maison](../../assets/j1/toy_diffusion_process.png)
 
 ### 4.2 Contrôle qualité : quality gates de M1
 
@@ -128,7 +128,7 @@ Mesures sur 5 graines (moyenne). « Réalisme » = AUC du classifieur de M1 (0,5
 
 Tous les chiffres sont **mesurés** (`experiments/j1/quality.csv`, `gates_m1.csv`).
 
-![Gates officielles](../assets/j1/j1_quality.png)
+![Gates officielles](../../assets/j1/j1_quality.png)
 
 **Lecture.** Les quatre baselines génératives sont trivialement détectables : AUC de 0,94 à 0,99 contre 0,65 autorisé. Seul TabDDPM produit des fraudes qu'un classifieur ne sépare pas des vraies (AUC 0,38), et il est même plus proche des fraudes du train que ne l'est le mois 6 réel (0,85). Ce n'est pas de la copie : zéro copie exacte et une DCR égale à celle de fraudes réelles jamais vues (ratio 0,99). La diffusion multinomiale des catégorielles apporte un gain net sur la version gaussienne : TVD 0,015 contre 0,034, et 15,6 modalités rares reproduites sur 18 contre 7. Un seul gate de qualité échoue, la diversité, pour des modalités quasi absentes du train (`payment_type=AE`, 1 fraude sur 8 151 ; `housing_status=BG`), que le modèle ne tire pas sur 8 151 lignes. Ce gate « toutes les catégories présentes » est trop strict pour des modalités à une occurrence ; une génération conditionnelle sur ces modalités le corrigerait.
 
@@ -171,7 +171,7 @@ Chaque générateur est entraîné **une fois par graine**, puis échantillonné
 
 Notre E1b reproduit exactement les résultats publiés par M3 (rappel 0,5193 ± 0,0044, PR-AUC 0,217), ce qui confirme que les deux parties du projet utilisent le même détecteur. Le classement est le même avec un détecteur réglé autrement (recherche aléatoire de 20 essais, `experiments/j1_own_tuning/`).
 
-![Détection](../assets/j1/j1_detection.png)
+![Détection](../../assets/j1/j1_detection.png)
 
 **Décision H1 : rejetée** (`experiments/j1/decision.json`).
 
@@ -199,7 +199,7 @@ Notre E1b reproduit exactement les résultats publiés par M3 (rappel 0,5193 ± 
 - **Durée d'entraînement : 10 000 itérations est un optimum.** Trop court (2 000), le modèle n'a pas appris les dépendances : le réalisme se dégrade (C2ST 0,85). Trop long (30 000), le réalisme se dégrade aussi (0,86) et la **DCR baisse à 0,91** : les fraudes générées se rapprochent des fraudes du train plus que de vraies fraudes inconnues. C'est un **début de mémorisation**, qui ferait échouer le gate de confidentialité. Le risque de fuite croît avec l'entraînement : il faut contrôler la DCR à chaque réentraînement.
 - **Quantité : plus de synthétique dégrade la détection.** À +500 % de fraudes, le rappel tombe à 44,2 % contre 49,7 % à +100 % et 54,9 % sans ajout. Cela confirme la phase A, où le plus petit ratio gagne toujours.
 
-![Ratio](../assets/j1/j1_ratio_ablation.png)
+![Ratio](../../assets/j1/j1_ratio_ablation.png)
 
 ### 4.6 Lecture
 
