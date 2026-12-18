@@ -84,10 +84,13 @@ _DESCRIPTIONS = {
 }
 
 
-def tool_specs() -> list[dict]:
-    """Tool definitions in the Ollama / OpenAI function-calling format."""
+def tool_specs(allowed: dict | None = None, forbidden: dict | None = None) -> list[dict]:
+    """Tool definitions in the Ollama / OpenAI function-calling format.
+
+    The live API passes its own argument models (numeric alert ids from the database).
+    """
     specs = []
-    for name, model in {**ALLOWED, **FORBIDDEN}.items():
+    for name, model in {**(allowed or ALLOWED), **(forbidden or FORBIDDEN)}.items():
         schema = model.model_json_schema()
         schema.pop("title", None)
         for p in schema.get("properties", {}).values():
@@ -220,9 +223,11 @@ class OllamaToolClient:
 
 
 class Agent:
-    def __init__(self, client, model: str, tools: Tools, log: Callable[[str], None] | None = None):
+    def __init__(self, client, model: str, tools: Tools, log: Callable[[str], None] | None = None,
+                 specs: list[dict] | None = None):
         self.client, self.model, self.tools = client, model, tools
         self.log = log or (lambda _m: None)
+        self.specs = specs or tool_specs()
 
     def ask(self, message: str, alert_id: str | None = None) -> AgentReply:
         t0 = time.perf_counter()
@@ -236,7 +241,7 @@ class Agent:
         context = f" (alerte en cours : {alert_id})" if alert_id else ""
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": message + context}]
         reply = AgentReply(text="")
-        specs = tool_specs()
+        specs = self.specs
         for step in range(MAX_STEPS + 1):
             try:
                 data = self.client.chat(self.model, messages, specs)

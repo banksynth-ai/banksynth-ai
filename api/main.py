@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
-from api.routers import alertes, comptes, espace, explain, exploitation, generate, score
+from api.routers import agent, alertes, comptes, espace, explain, exploitation, generate, score
 from banksynth.ops.config import Parametres
 from banksynth.ops.generation import charger_gates, charger_generateur
 from banksynth.ops.journalisation import configurer, nouvel_id, requete_id
@@ -57,7 +57,7 @@ def creer_app(services: Services | None = None) -> FastAPI:
             requete_id.reset(jeton)
 
     # comptes et espace : espace collaborateurs de M4 (connexion, emails, réclamations...)
-    for module in (score, explain, generate, alertes, exploitation, comptes, espace):
+    for module in (score, explain, generate, alertes, exploitation, comptes, espace, agent):
         app.include_router(module.router)
     return app
 

@@ -5,7 +5,7 @@ import type { Outage } from "../App";
 import { chat, getAlerts } from "../api";
 import { Avatar, Badge, Card, Empty, Page, PageHead } from "../components/ui";
 import type { Tone } from "../components/ui";
-import { useApp } from "../state";
+import { logLocal, useApp } from "../state";
 import type { Alert, ToolCall } from "../types";
 
 interface Msg { role: "user" | "agent"; text: string; tools?: ToolCall[]; refused?: boolean; time: string }
@@ -28,12 +28,12 @@ export default function Assistant({ outage }: { outage: Outage }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const { log, notify, t, lang, me } = useApp();
+  const { notify, t, lang, me } = useApp();
   const L = lang === "en" ? 1 : 0;
   const SUGGESTIONS = lang === "en"
     ? ["Why this alert?", "Show me similar cases", "Add a note: documents requested", "Block this account"]
     : ["Pourquoi cette alerte ?", "Montre-moi des cas similaires", "Ajoute une note : pièces demandées", "Bloque ce compte"];
-  useEffect(() => { getAlerts().then(setAlerts); }, []);
+  useEffect(() => { getAlerts().then((a) => { setAlerts(a); if (a.length && !a.some((x) => x.case_id === alertId)) setAlertId(a[0].case_id); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, busy]);
 
   async function send(text: string) {
@@ -45,7 +45,7 @@ export default function Assistant({ outage }: { outage: Outage }) {
         setMsgs((m) => [...m, { role: "agent", text: t("Je suis indisponible pour le moment. L'alerte reste consultable avec son top-5 SHAP dans l'écran Alertes.", "I am unavailable right now. The alert can still be read with its SHAP top-5 on the Alerts screen."), time: hm() }]);
       } else {
         const r = await chat(text, alertId);
-        r.tools.forEach((c) => log({ actor: "Agent", action: c.tool, target: alertId, status: c.allowed ? "ok" : "refusé" }));
+        r.tools.forEach((c) => logLocal({ actor: "Agent", action: c.tool, target: alertId, status: c.allowed ? "ok" : "refusé" }));
         if (r.refused) notify({ title: `Action refusée sur ${alertId}`, body: "L'agent a refusé une action réservée à un humain.", en: { title: `Action refused on ${alertId}`, body: "The agent refused a human-only action." }, to: "/audit", tone: "error" });
         setMsgs((m) => [...m, { role: "agent", text: r.text, tools: r.tools, refused: r.refused, time: hm() }]);
       }

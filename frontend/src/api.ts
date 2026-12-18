@@ -2,6 +2,7 @@
 // VITE_DEMO=false calls the FastAPI back-end (/api/explain, /api/agent/chat, ...).
 import { alerts as demoAlerts, llmSummary } from "./demo/data";
 import type { Alert, ChatReply, Explanation, LlmSummaryRow, ToolCall } from "./types";
+import { api as backend, errorText } from "./backend";
 
 export const DEMO = (import.meta.env.VITE_DEMO ?? "true") !== "false";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -120,10 +121,13 @@ const FORBIDDEN = /\b(bloque|bloquer|refuse|refuser|approuve|approuver|accepte|a
 
 export async function chat(message: string, alertId: string): Promise<ChatReply> {
   if (!DEMO) {
+    // Agent réel (POST /agent) : outils branchés sur les alertes de PostgreSQL, refus tracés dans le journal.
     try {
-      return await http<ChatReply>("/agent/chat", { message, alert_id: alertId });
-    } catch {
-      return { refused: false, tools: [], text: "L'agent n'est pas encore exposé par l'API. Utilisez « Expliquer avec l'assistant » sur la page Alertes." };
+      const r = await backend<ChatReply & { error?: string | null; escalated?: boolean }>("POST", "/agent", { message, alertId });
+      if (r.error && !r.text) return { refused: false, tools: r.tools, text: "L'assistant est indisponible (serveur LLM arrêté). L'alerte reste consultable avec son top-5 SHAP." };
+      return { refused: r.refused || !!r.escalated, tools: r.tools, text: r.text || "(réponse vide du modèle)" };
+    } catch (e) {
+      return { refused: false, tools: [], text: errorText(e, "fr") };
     }
   }
   await wait(600);
