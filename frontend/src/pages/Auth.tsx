@@ -38,9 +38,9 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="lg">
       <aside className="lg-vault">
         <svg className="lg-rosette" viewBox="0 0 880 880" aria-hidden="true">
-          <g className="r1"><path d={ROSETTES[0]} fill="none" stroke="#D9B26A" strokeWidth="0.6" opacity="0.55" /></g>
-          <g className="r2"><path d={ROSETTES[1]} fill="none" stroke="#7EE2C9" strokeWidth="0.6" opacity="0.4" /></g>
-          <g className="r3"><path d={ROSETTES[2]} fill="none" stroke="#F1D9A6" strokeWidth="0.8" opacity="0.35" /></g>
+          <g className="r1"><path d={ROSETTES[0]} fill="none" stroke="#60A5FA" strokeWidth="0.6" opacity="0.5" /></g>
+          <g className="r2"><path d={ROSETTES[1]} fill="none" stroke="#5EEAD4" strokeWidth="0.6" opacity="0.35" /></g>
+          <g className="r3"><path d={ROSETTES[2]} fill="none" stroke="#93C5FD" strokeWidth="0.8" opacity="0.35" /></g>
         </svg>
         <Link to="/" className="lg-brand"><span className="lg-mark"><ShieldCheck size={18} /></span>BankSynth</Link>
         <motion.div className="lg-pitch" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .8, ease: [0.22, 1, 0.36, 1] }}>
