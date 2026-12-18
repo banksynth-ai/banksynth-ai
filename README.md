@@ -215,18 +215,18 @@ An analyst console built like a product: React 18, TypeScript, Vite, Recharts, M
 
 **Signing in.** The sign-in page of the real application shows no demo shortcut. Four demo accounts are created on the first start: `analyste@banksynth.demo` / `Analyste#2026`, `superviseur@banksynth.demo` / `Superviseur#2026`, `auditeur@banksynth.demo` / `Auditeur#2026`, `admin@banksynth.demo` / `Admin#2026`. Each member can create a personal account with a real e-mail:
 - from the terminal: `creer_compte.bat` (Windows) or `python scripts/creer_compte.py`, which asks for the e-mail, the name, the role and the password (typed, never displayed);
-- or from Administration → Add a user: the person gets an invitation e-mail and chooses the password.
+- or from Administration → Add a user: the person gets an e-mail with the login, role, team and a temporary password, to change at the first sign-in.
 
 
 Everything is enforced **server-side** in FastAPI and stored in **PostgreSQL** (SQLite for tests), in the same database as M3's tables: `utilisateurs`, `jetons`, `connexions`, `demandes_reinitialisation`, `reglages`, `notifications`, `courriels`, `journal_actions`, `reclamations`, `escalades`, `annonces`, `notes_cas` (`src/banksynth/espace/`, routes in `api/routers/comptes.py` and `api/routers/espace.py`).
 
-- **Passwords**: PBKDF2-SHA256 (240,000 iterations, random salt). Session, reset and invitation tokens are 32 random bytes; only their SHA-256 is stored.
+- **Passwords**: PBKDF2-SHA256 (240,000 iterations, random salt). Session and reset tokens are 32 random bytes; only their SHA-256 is stored.
 - **Forgot password**: the user receives an e-mail with a one-time link valid 30 minutes; same answer whether the account exists or not; 3 requests per 15 minutes at most; every open session is closed after a reset and a confirmation e-mail is sent.
 - **Lock-out** after N failed sign-ins (policy set by the administrator), with an e-mail to the user and to the administrators. Idle sign-out after N minutes, checked by the API.
-- **New account** = invitation e-mail with a link valid 48 hours: nobody, not even the administrator, knows the user's password.
+- **New account** = e-mail with the account details and a random 12-character temporary password; the console forces a new password at the first sign-in, so only the user knows the final one. Without SMTP (offline demo), the temporary password is shown once to the administrator instead.
 - **Roles linked by e-mail and notifications**: a complaint filed by an analyst reaches the supervisors; assigning it reaches the assignee; closing it reaches the analyst; an escalation reaches the supervisors, the decision reaches the analyst and the auditors; an urgent announcement reaches everyone; a role change reaches the person.
 - **Every e-mail is traced** in *Administration → Sent e-mails* with its status (sent, failed, SMTP not set up). The content is not stored.
-- Tests: `tests/test_m4_espace.py` (sign-in, lock-out, reset link, one-time use, roles, complaint and escalation workflows, invitations).
+- Tests: `tests/test_m4_espace.py` (sign-in, lock-out, reset link, one-time use, roles, complaint and escalation workflows, account creation with a temporary password).
 
 **Sending real e-mails.** Fill `BANKSYNTH_SMTP_*` in `.env` (see `.env.example`). Gmail works with an *app password* (Google account → Security → 2-Step Verification → App passwords). The e-mails can be read in any inbox, Gmail or Outlook. Outlook.com itself no longer accepts password-based SMTP, so it cannot be the sender. With Docker, e-mails go to **Mailpit** by default (test inbox at http://localhost:8025).
 
@@ -319,7 +319,7 @@ The data pipeline and the J1 baselines need the dataset and `pip install -r requ
    Measured on 17 December 2026 (PC, Docker PostgreSQL): 2,000 applications, 5.25 % flagged (105 alerts), p95 of `/score` 52.5 ms seen by the client, 0 server error.
    Every application above the threshold becomes an alert in PostgreSQL, with its SHAP top 5.
 4. Sign in on http://localhost:8080 (demo accounts on the sign-in page). The Alerts page lists these real alerts; "Explain" calls the cascade on the local models (Ollama with `qwen2.5:1.5b` and `mistral:7b`).
-5. E-mails (reset link, invitation, complaint, escalation) land in Mailpit, http://localhost:8025. To deliver them to real inboxes, fill `BANKSYNTH_SMTP_*` in `.env` (see "Accounts, e-mails and database").
+5. E-mails (reset link, new account, complaint, escalation) land in Mailpit, http://localhost:8025. To deliver them to real inboxes, fill `BANKSYNTH_SMTP_*` in `.env` (see "Accounts, e-mails and database").
 
 If port 5432 is taken on the machine, set `PORT_POSTGRES=5433` in `.env`.
 
@@ -360,7 +360,7 @@ The 30 J2 cases (`tests/cases_30.json`) follow the dataset's feature schema and 
 
 ## Status and roadmap
 
-State of the shared repository on 17 December 2026 (all tests pass: `python -m pytest -q`).
+State of the shared repository on 18 December 2026 (all tests pass: `python -m pytest -q`).
 
 | Block | Owner | Status |
 |---|---|---|
