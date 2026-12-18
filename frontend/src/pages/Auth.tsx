@@ -204,7 +204,7 @@ export function ForgotPassword() {
             <p className="muted">{api
               ? t(`Si un compte existe pour ${email}, un email vient de partir avec un lien de réinitialisation. Pensez à regarder dans les courriers indésirables.`, `If an account exists for ${email}, an email with a reset link is on its way. Check your spam folder too.`)
               : t("Si un compte existe pour cette adresse, l'administrateur a reçu la demande.", "If an account exists for this address, the administrator has received the request.")}</p>
-            <Link to="/connexion" className="btn auth-submit" style={{ marginTop: 24, textDecoration: "none" }}>{t("Retour à la connexion", "Back to sign-in")}</Link>
+            <Link to="/connexion" className="btn auth-submit auth-ghost" style={{ marginTop: 24, textDecoration: "none" }}>{t("Retour à la connexion", "Back to sign-in")}</Link>
           </motion.div>
         )}
       </AnimatePresence>

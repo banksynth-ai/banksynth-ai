@@ -65,6 +65,8 @@
   box-shadow: 0 12px 30px -12px rgba(37,99,235,.95), inset 0 1px 0 rgba(255,255,255,.25); transition: transform .15s, box-shadow .2s; }
 .lg-form .auth-submit:hover:not(:disabled) { transform: translateY(-1px); }
 .lg-form .auth-submit:disabled { opacity: .45; box-shadow: none; }
+.signin .lg-form .btn.auth-ghost { background: rgba(255,255,255,.04); color: #E2E8F0; border: 1px solid rgba(147,197,253,.35); box-shadow: none; display: flex; align-items: center; justify-content: center; }
+.signin .lg-form .btn.auth-ghost:hover { background: rgba(147,197,253,.10); border-color: #93C5FD; }
 .lg-form .auth-link, .lg-form .auth-back:hover { color: #93C5FD; }
 .lg-form .auth-back { color: #94A3B8; }
 .lg-form .ficon, .lg-form .ficon.brand { background: rgba(59,130,246,.14); color: #93C5FD; box-shadow: 0 0 0 8px rgba(59,130,246,.06); }
