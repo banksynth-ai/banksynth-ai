@@ -28,7 +28,7 @@ Master 2 AI engineering project · ECE Paris · 2026 · team of 4
 
 | Document | File |
 |---|---|
-| Final report (FR, 13 pages: problem, models, protocol, results, industrialisation, Green AI, business case, who did what) | [`reports/BankSynth_AI_Rapport_final.pdf`](reports/BankSynth_AI_Rapport_final.pdf) · [.docx](reports/BankSynth_AI_Rapport_final.docx) |
+| Final report (FR, 16 pages: problem and hypotheses, AS IS / TO BE, models, protocol, B0 / B1 / V2 and before/after, industrialisation, SLOs, runbook, FinOps, Green AI, business case with sensitivity, who did what) | [`reports/BankSynth_AI_Rapport_final.pdf`](reports/BankSynth_AI_Rapport_final.pdf) · [.docx](reports/BankSynth_AI_Rapport_final.docx) |
 | One-page summary (FR: team, who did what, problem, solution, results) | [`reports/BankSynth_AI_Fiche_synthese.pdf`](reports/BankSynth_AI_Fiche_synthese.pdf) · [.docx](reports/BankSynth_AI_Fiche_synthese.docx) |
 | Detailed technical report (all tables and ablations) | [`reports/annexes/RAPPORT_DETAILLE.md`](reports/annexes/RAPPORT_DETAILLE.md) |
 | Contributions and commits per member | [`docs/contributions.md`](docs/contributions.md) |
