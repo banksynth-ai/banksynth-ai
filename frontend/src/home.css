@@ -173,3 +173,23 @@
   .hp-sec { padding: 80px 0; } .hp-demo { padding: 22px; } .hp-glass.g2 { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .hp-step:hover, .hp-role:hover { transform: none; } }
+
+/* ---------- motion added on the home page ---------- */
+/* hero render floats slowly; a soft light follows the pointer */
+.hp-hero-img { animation: hp-float 14s ease-in-out infinite alternate; }
+@keyframes hp-float { from { transform: translateX(-50%) translateY(0) rotate(0deg); } to { transform: translateX(-50%) translateY(-22px) rotate(2.5deg); } }
+.hp-spot { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .9;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 30%), rgba(59,130,246,.16), transparent 70%); transition: background .1s; }
+/* the italic words shimmer */
+.hp em { background-size: 200% 100%; animation: hp-shine 6s ease-in-out infinite; background-image: linear-gradient(90deg, #93C5FD, #5EEAD4, #93C5FD); }
+@keyframes hp-shine { 50% { background-position: 100% 0; } }
+/* technologies scroll by */
+.hp-marquee { overflow: hidden; flex: 1; min-width: 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.hp-marquee > div { display: flex; gap: 34px; width: max-content; animation: hp-marquee 28s linear infinite; }
+.hp-marquee:hover > div { animation-play-state: paused; }
+@keyframes hp-marquee { to { transform: translateX(-50%); } }
+/* stats glow when they land */
+.hp-stats > div { transition: background .3s; }
+.hp-stats > div:hover { background: rgba(255,255,255,.04); }
+.hp-stack { flex-wrap: nowrap; width: 100%; max-width: 900px; }
+.hp-stack > span { flex: none; }

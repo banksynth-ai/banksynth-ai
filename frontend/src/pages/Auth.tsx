@@ -1,6 +1,6 @@
 // Sign-in, forgotten password and forced password change.
 import { useEffect, useState } from "react";
-import type { CSSProperties, FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Languages, Lock, Mail, ShieldCheck, TriangleAlert, X } from "lucide-react";
@@ -8,56 +8,65 @@ import { DEMO_ACCOUNTS, getPolicy, passwordChecks, ROLES, useAuth } from "../aut
 import type { Role } from "../auth";
 import { useApp, logLocal, notifyLocal } from "../state";
 import "../landing.css";
-import "../home.css";
 import "../auth.css";
-import imgHero from "../assets/img/hero.webp";
+
+/** Guilloche: the engraved interlaced curves printed on banknotes and cheques (hypotrochoids). */
+function rosette(R: number, r: number, d: number, turns: number, cx = 440, cy = 440) {
+  const pts: string[] = [];
+  const n = 1400;
+  for (let i = 0; i <= n; i++) {
+    const a = (i / n) * Math.PI * 2 * turns;
+    const x = cx + (R - r) * Math.cos(a) + d * Math.cos(((R - r) / r) * a);
+    const y = cy + (R - r) * Math.sin(a) - d * Math.sin(((R - r) / r) * a);
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  return `M${pts.join("L")}Z`;
+}
+const ROSETTES = [rosette(300, 63, 120, 21), rosette(250, 45, 160, 9), rosette(200, 25, 55, 1)];
 
 function Shell({ children }: { children: ReactNode }) {
   const { t, lang, setLang } = useApp();
-  const steps: [string, string, string][] = [
-    [t("Règles", "Rules"), "precheck()", t("question sûre", "safe question")],
-    [t("Modèle A", "Model A"), "Qwen 1.5B", t("rédige", "drafts")],
-    [t("Vérificateur", "Verifier"), "SHAP · JSON", t("aucun fait inventé", "nothing invented")],
-    [t("Analyste", "Analyst"), t("décide", "decides"), t("trace d'audit", "audit trail")],
+  const rows: [string, string, string, boolean][] = [
+    ["BAF-859352", t("score 0,94 · explication vérifiée", "score 0.94 · verified explanation"), "1,8 s", false],
+    ["BAF-816641", t("score 0,98 · blocage validé par un humain", "score 0.98 · block signed off by a human"), "—", true],
+    ["BAF-876778", t("score 0,83 · explication vérifiée", "score 0.83 · verified explanation"), "2,4 s", false],
+    ["BAF-802215", t("question sensible · transmise à l'analyste", "sensitive question · sent to an analyst"), "0,1 s", true],
+    ["BAF-861043", t("score 0,91 · explication vérifiée", "score 0.91 · verified explanation"), "3,1 s", false],
   ];
+  const micro = "BANKSYNTH · " + t("CONSOLE INTERNE · ACCÈS JOURNALISÉ · ", "INTERNAL CONSOLE · LOGGED ACCESS · ");
   return (
-    <div className="hp au">
-      <div className="au-bg" aria-hidden="true">
-        <img src={imgHero} alt="" />
-        <span className="au-orb a" /><span className="au-orb b" /><span className="au-grid" />
-      </div>
-      <header className="hp-wrap au-top">
-        <Link to="/" className="hp-logo"><span className="hp-mark"><ShieldCheck size={17} /></span>BankSynth</Link>
-        <div className="au-top-r">
-          <button className="hp-lang" onClick={() => setLang(lang === "fr" ? "en" : "fr")} aria-label={t("Changer de langue", "Change language")}><Languages size={16} />{lang.toUpperCase()}</button>
-          <Link to="/" className="hp-btn ghost sm"><ArrowLeft size={16} />{t("Accueil", "Home")}</Link>
-        </div>
-      </header>
-      <main className="hp-wrap au-main">
-        <motion.section className="au-pitch" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7, ease: [0.22, 1, 0.36, 1] }}>
-          <span className="au-pill"><i />{t("Espace collaborateurs · accès sécurisé", "Staff workspace · secure access")}</span>
-          <h1>{t("Chaque alerte,", "Every alert,")} <em>{t("expliquée", "explained")}</em> {t("avant d'être jugée.", "before it is judged.")}</h1>
-          <p className="hp-p">{t("Connectez-vous pour traiter les alertes du détecteur. L'assistant explique, le vérificateur contrôle, et la décision reste la vôtre.", "Sign in to work the detector's alerts. The assistant explains, the verifier checks, and the decision stays yours.")}</p>
-          <div className="au-live" aria-hidden="true">
-            <div className="au-live-head"><span>{t("Alerte", "Alert")} <b>BAF-859352</b> · {t("mois 6", "month 6")}</span><span className="au-score">0,94</span></div>
-            <div className="au-steps">
-              {steps.map(([title, sub, note], i) => (
-                <div key={title} className="au-step" style={{ "--i": i } as CSSProperties}><b>{title}</b>{sub}<div style={{ fontSize: 11, marginTop: 2 }}>{note}</div></div>
+    <div className="lg">
+      <aside className="lg-vault">
+        <svg className="lg-rosette" viewBox="0 0 880 880" aria-hidden="true">
+          <g className="r1"><path d={ROSETTES[0]} fill="none" stroke="#D9B26A" strokeWidth="0.6" opacity="0.55" /></g>
+          <g className="r2"><path d={ROSETTES[1]} fill="none" stroke="#7EE2C9" strokeWidth="0.6" opacity="0.4" /></g>
+          <g className="r3"><path d={ROSETTES[2]} fill="none" stroke="#F1D9A6" strokeWidth="0.8" opacity="0.35" /></g>
+        </svg>
+        <Link to="/" className="lg-brand"><span className="lg-mark"><ShieldCheck size={18} /></span>BankSynth</Link>
+        <motion.div className="lg-pitch" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .8, ease: [0.22, 1, 0.36, 1] }}>
+          <span className="lg-eyebrow">{t("Espace collaborateurs", "Staff workspace")}</span>
+          <h1>{t("La confiance", "Trust is")} <i>{t("se vérifie.", "verified.")}</i></h1>
+          <p>{t("Chaque alerte de fraude arrive avec ses vraies causes, contrôlées avant de vous être montrées. La décision reste humaine, et chaque geste est tracé.", "Every fraud alert comes with its real causes, checked before you see them. The decision stays human, and every action is recorded.")}</p>
+          <div className="lg-ledger" aria-hidden="true">
+            <ul>
+              {[...rows, ...rows].map(([id, what, time, esc], i) => (
+                <li key={i}><code>{id}</code><span>{what}</span><span className={`ok${esc ? " esc" : ""}`}>{time}</span></li>
               ))}
-            </div>
-            <div className="au-bar"><span /></div>
+            </ul>
           </div>
-          <div className="au-trust">
-            <span><Lock size={15} />{t("Mots de passe chiffrés (PBKDF2)", "Hashed passwords (PBKDF2)")}</span>
-            <span><ShieldCheck size={15} />{t("Accès par rôle", "Role-based access")}</span>
-            <span><KeyRound size={15} />{t("Modèles 100 % locaux", "100% local models")}</span>
-          </div>
-        </motion.section>
-        <motion.div className="au-card" initial={{ opacity: 0, y: 24, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: .6, delay: .12, ease: [0.22, 1, 0.36, 1] }}>
-          {children}
-          <div className="au-secure"><Lock size={14} />{t("Connexion chiffrée · chaque action est journalisée", "Encrypted sign-in · every action is logged")}</div>
         </motion.div>
-      </main>
+        <div className="lg-micro" aria-hidden="true"><span>{micro.repeat(12)}</span></div>
+      </aside>
+      <section className="lg-side">
+        <div className="lg-top">
+          <button onClick={() => setLang(lang === "fr" ? "en" : "fr")} aria-label={t("Changer de langue", "Change language")}><Languages size={16} />{lang.toUpperCase()}</button>
+          <Link to="/"><ArrowLeft size={16} />{t("Accueil", "Home")}</Link>
+        </div>
+        <motion.div className="lg-form" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, delay: .15, ease: [0.22, 1, 0.36, 1] }}>
+          {children}
+          <div className="lg-seal"><Lock size={18} />{t("Mots de passe chiffrés (PBKDF2), session fermée après 15 minutes d'inactivité, chaque action journalisée.", "Hashed passwords (PBKDF2), session closed after 15 idle minutes, every action logged.")}</div>
+        </motion.div>
+      </section>
     </div>
   );
 }

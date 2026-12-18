@@ -1,6 +1,6 @@
 // Public home page. Dark, cinematic banking look with real photography (Unsplash licence, see assets/img/CREDITS.md).
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
@@ -27,7 +27,41 @@ import imgLock from "../assets/img/lock.webp";
 import imgCard from "../assets/img/card.webp";
 import imgWaves from "../assets/img/waves.webp";
 
+const STACK = ["LightGBM", "SHAP", "Ollama", "Mistral 7B", "Qwen 2.5", "FastAPI", "PostgreSQL", "Docker", "React", "CodeCarbon"];
 const REPO = "https://github.com/banksynth-ai/banksynth-ai";
+
+/** Counts up to the figure when it scrolls into view (the text keeps its format: "83,3 %", "21 / 27"). */
+function CountUp({ value }: { value: string }) {
+  const ref = useRef<HTMLElement>(null);
+  const [shown, setShown] = useState(value.replace(/\d/g, "0"));
+  useEffect(() => {
+    const el = ref.current;
+    const nums = value.match(/\d+([.,]\d+)?/g);
+    if (!el || !nums || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(value); return; }
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / 1400);
+        const ease = 1 - Math.pow(1 - k, 3);
+        let i = 0;
+        setShown(value.replace(/\d+([.,]\d+)?/g, (m) => {
+          const sep = m.includes(",") ? "," : ".";
+          const dec = m.split(/[.,]/)[1]?.length ?? 0;
+          const target = parseFloat(nums[i++].replace(",", "."));
+          return (target * ease).toFixed(dec).replace(".", sep);
+        }));
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }, { threshold: 0.4 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [value]);
+  return <b ref={ref}>{shown}</b>;
+}
 
 function Reveal({ children, delay = 0, className = "" }: { children: ReactNode; delay?: number; className?: string }) {
   return (
@@ -89,7 +123,12 @@ export default function Landing() {
       </header>
 
       {/* ---------------- hero ---------------- */}
-      <section className="hp-hero" id="top">
+      <section className="hp-hero" id="top" onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+      }}>
+        <div className="hp-spot" aria-hidden="true" />
         <img className="hp-hero-img" src={imgHero} alt="" aria-hidden="true" />
         <div className="hp-hero-beam" aria-hidden="true" />
         <div className="hp-wrap hp-hero-in">
@@ -111,11 +150,13 @@ export default function Landing() {
               ["0", t("réponse fausse montrée", "wrong answers shown")],
               ["21 / 27", t("cas critiques réussis", "critical cases passed")],
               ["100 %", t("modèles hébergés en local", "models hosted locally")],
-            ].map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}
+            ].map(([v, l]) => <div key={l}><CountUp value={v} /><span>{l}</span></div>)}
           </motion.div>
           <div className="hp-stack" aria-label={t("Technologies", "Technologies")}>
             <span>{t("Construit avec", "Built with")}</span>
-            {["LightGBM", "SHAP", "Ollama", "Mistral 7B", "Qwen 2.5", "FastAPI", "PostgreSQL", "React"].map((x) => <b key={x}>{x}</b>)}
+            <div className="hp-marquee"><div>
+              {[...STACK, ...STACK].map((x, i) => <b key={i} aria-hidden={i >= STACK.length}>{x}</b>)}
+            </div></div>
           </div>
         </div>
       </section>
