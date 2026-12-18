@@ -17,6 +17,7 @@ from __future__ import annotations
 import html
 import logging
 import os
+import re
 import smtplib
 import ssl
 import threading
@@ -155,7 +156,7 @@ class Messagerie:
         message["To"] = destinataire
         message["Message-ID"] = make_msgid(domain="banksynth.local")
         texte = "\n\n".join(
-            html.unescape(p).replace("<b>", "").replace("</b>", "") for p in paragraphes
+            re.sub(r"<[^>]+>", "", html.unescape(p).replace("<br>", "\n")) for p in paragraphes
         )
         if bouton:
             texte += f"\n\n{bouton[0]} : {bouton[1]}"

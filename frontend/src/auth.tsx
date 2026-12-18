@@ -406,8 +406,8 @@ function ApiAuthProvider({ children }: { children: ReactNode }) {
     return r.link ?? "";
   }, [after]);
   const addUser = useCallback(async (u: { name: string; email: string; role: Role; team: string }) => {
-    const r = await after(api<{ emailSent: boolean; link: string | null }>("POST", "/admin/utilisateurs", u));
-    return r.link ?? "";
+    const r = await after(api<{ emailSent: boolean; tempPassword: string | null }>("POST", "/admin/utilisateurs", u));
+    return r.tempPassword ?? "";
   }, [after]);
   const setStatus = useCallback((userId: string, status: User["status"]) => { after(api("PATCH", `/admin/utilisateurs/${userId}`, { status })).catch(() => undefined); }, [after]);
   const setRole = useCallback((userId: string, role: Role) => { after(api("PATCH", `/admin/utilisateurs/${userId}`, { role })).catch(() => undefined); }, [after]);

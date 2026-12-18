@@ -63,3 +63,17 @@ def erreurs_mot_de_passe(mot_de_passe: str, politique: dict) -> list[str]:
     if not re.search(r"[^A-Za-z0-9]", mot_de_passe):
         erreurs.append("au moins un symbole")
     return erreurs
+
+
+def mot_de_passe_temporaire() -> str:
+    """12 caractères lisibles (sans 0/O ni 1/l) : majuscule, minuscule, chiffre et symbole."""
+    maj, minu, chif, sym = (
+        "ABCDEFGHJKLMNPQRSTUVWXYZ",
+        "abcdefghijkmnpqrstuvwxyz",
+        "23456789",
+        "#@%+=!",
+    )
+    tirage = [secrets.choice(maj), secrets.choice(minu), secrets.choice(chif), secrets.choice(sym)]
+    tirage += [secrets.choice(maj + minu + chif) for _ in range(8)]
+    secrets.SystemRandom().shuffle(tirage)
+    return "".join(tirage)

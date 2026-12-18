@@ -23,6 +23,7 @@ function TempPasswordModal({ who, email, pw, invite, onClose }: { who: string; e
   const { t } = useApp();
   const { mode } = useAuth();
   const [copied, setCopied] = useState(false);
+  // En mode API sans SMTP, le serveur renvoie le mot de passe temporaire : l'admin le transmet lui-même.
   const sent = mode === "api" && !pw;
   const link = mode === "api" && pw.startsWith("http");
   return (
@@ -31,7 +32,7 @@ function TempPasswordModal({ who, email, pw, invite, onClose }: { who: string; e
         <FeaturedIcon icon={sent ? Mail : KeyRound} tone={link ? "warning" : "success"} size="lg" />
         <h2 style={{ margin: "16px 0 4px" }}>{sent ? t("Email envoyé", "Email sent") : link ? t("SMTP non configuré : lien à transmettre", "SMTP not set up: link to pass on") : t("Mot de passe temporaire", "Temporary password")}</h2>
         <p className="muted t-sm">{sent
-          ? (invite ? t(`${who} a reçu une invitation à ${email}. Le lien pour choisir son mot de passe est valable 48 heures.`, `${who} received an invitation at ${email}. The link to choose a password is valid for 48 hours.`)
+          ? (invite ? t(`${who} a reçu à ${email} un email avec ses identifiants, son rôle et un mot de passe temporaire. Il devra le changer à sa première connexion.`, `${who} received at ${email} an email with the login, role and a temporary password. It must be changed at first sign-in.`)
             : t(`${who} a reçu un lien de réinitialisation à ${email}, valable 30 minutes. Aucun mot de passe ne circule en clair.`, `${who} received a reset link at ${email}, valid for 30 minutes. No password travels in clear.`))
           : link ? t(`L'email n'est pas parti car le serveur d'envoi n'est pas réglé (fichier .env). Transmettez ce lien à ${who} par un canal interne.`, `The email was not sent because SMTP is not set up (.env file). Give this link to ${who} through an internal channel.`)
           : t(`Transmettez-le à ${who} par un canal interne. Il devra le changer à la prochaine connexion. Il ne sera plus affiché.`, `Give it to ${who} through an internal channel. They must change it at next sign-in. It will not be shown again.`)}</p>
@@ -55,7 +56,7 @@ function AddUserModal({ onClose, onDone }: { onClose: () => void; onDone: (name:
       <motion.form className="palette modal" onClick={(e) => e.stopPropagation()} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
         onSubmit={async (e) => { e.preventDefault(); if (!ok) return; try { const pw = await addUser({ ...f, name: f.name.trim() }); onDone(f.name.trim(), f.email.trim().toLowerCase(), pw); } catch { /* toast shown by the API layer */ } }}>
         <div className="row" style={{ justifyContent: "space-between" }}><h2>{t("Nouvel utilisateur", "New user")}</h2><button type="button" className="btn ghost icon sm" onClick={onClose} aria-label={t("Fermer", "Close")}><X size={18} /></button></div>
-        <p className="muted t-sm" style={{ marginBottom: 16 }}>{mode === "api" ? t("La personne reçoit un email d'invitation avec un lien pour choisir son mot de passe (48 h). Personne d'autre ne le connaît, pas même l'administrateur.", "The person gets an invitation email with a link to choose a password (48 h). Nobody else knows it, not even the administrator.") : t("Le compte reçoit un mot de passe temporaire à changer dès la première connexion.", "The account gets a temporary password to change at first sign-in.")}</p>
+        <p className="muted t-sm" style={{ marginBottom: 16 }}>{mode === "api" ? t("La personne reçoit un email avec ses identifiants, son rôle et un mot de passe temporaire, à changer dès la première connexion.", "The person gets an email with the login, role and a temporary password, to change at first sign-in.") : t("Le compte reçoit un mot de passe temporaire à changer dès la première connexion.", "The account gets a temporary password to change at first sign-in.")}</p>
         <div className="form-grid">
           <label><span className="auth-label">{t("Nom complet", "Full name")}</span><span className="input"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required autoFocus /></span></label>
           <label><span className="auth-label">Email</span><span className={`input ${dup ? "invalid" : ""}`}><input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required /></span>{dup && <small className="field-error">{t("Adresse déjà utilisée", "Address already used")}</small>}</label>

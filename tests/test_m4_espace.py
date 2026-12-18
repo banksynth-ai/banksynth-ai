@@ -225,41 +225,31 @@ def test_escalade_decision_et_journal(client, services):
     assert "escalade blocage confirmé" in actions and "escalade demandée" in actions
 
 
-def test_admin_cree_un_compte_par_invitation(client, services):
+def test_admin_cree_un_compte_avec_mot_de_passe_temporaire(client, services):
     admin = entete(client, "admin@banksynth.demo")
-    r = client.post(
-        "/admin/utilisateurs",
-        headers=admin,
-        json={
-            "name": "Nina Petit",
-            "email": "nina@banque.fr",
-            "role": "analyst",
-            "team": "Anti-fraude",
-        },
-    )
-    assert r.status_code == 201 and r.json()["link"]
+    corps = {
+        "name": "Nina Petit",
+        "email": "nina@banque.fr",
+        "role": "analyst",
+        "team": "Anti-fraude",
+    }
+    r = client.post("/admin/utilisateurs", headers=admin, json=corps)
+    assert r.status_code == 201
+    temporaire = r.json()["tempPassword"]  # renvoyé seulement sans SMTP (démo hors ligne)
+    assert len(temporaire) == 12
     assert courriels(services, "invitation")[0].destinataire == "nina@banque.fr"
-    jeton = r.json()["link"].split("token=")[1]
-    assert (
-        client.post(
-            "/auth/reinitialiser", json={"token": jeton, "password": "Bienvenue#2026"}
-        ).status_code
-        == 200
+    connexion = client.post(
+        "/auth/connexion", json={"email": "nina@banque.fr", "password": temporaire}
     )
-    assert (
-        client.post(
-            "/auth/connexion", json={"email": "nina@banque.fr", "password": "Bienvenue#2026"}
-        ).status_code
-        == 200
+    assert connexion.status_code == 200 and connexion.json()["user"]["mustChange"] is True
+    h = {"Authorization": f"Bearer {connexion.json()['token']}"}
+    change = client.post(
+        "/auth/mot-de-passe", headers=h, json={"current": temporaire, "next": "Bienvenue#2026"}
     )
-    assert (
-        client.post(
-            "/admin/utilisateurs",
-            headers=admin,
-            json={"name": "X", "email": "nina@banque.fr", "role": "analyst"},
-        ).status_code
-        == 422
-    )
+    assert change.status_code == 200
+    assert client.get("/auth/moi", headers=h).json()["user"]["mustChange"] is False
+    doublon = {"name": "Xavier", "email": "nina@banque.fr", "role": "analyst"}
+    assert client.post("/admin/utilisateurs", headers=admin, json=doublon).status_code == 409
     assert client.delete("/admin/utilisateurs/U4", headers=admin).status_code == 409  # pas soi-même
 
 

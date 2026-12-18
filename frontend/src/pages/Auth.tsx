@@ -35,7 +35,7 @@ function Shell({ children }: { children: ReactNode }) {
   ];
   const micro = "BANKSYNTH · " + t("CONSOLE INTERNE · ACCÈS JOURNALISÉ · ", "INTERNAL CONSOLE · LOGGED ACCESS · ");
   return (
-    <div className="lg">
+    <div className="signin">
       <aside className="lg-vault">
         <svg className="lg-rosette" viewBox="0 0 880 880" aria-hidden="true">
           <g className="r1"><path d={ROSETTES[0]} fill="none" stroke="#60A5FA" strokeWidth="0.6" opacity="0.5" /></g>

@@ -34,7 +34,13 @@ from api.espace_deps import (
     utc,
 )
 from banksynth.espace.securite import empreinte as empreinte_jeton
-from banksynth.espace.securite import erreurs_mot_de_passe, hacher, nouveau_jeton, verifier
+from banksynth.espace.securite import (
+    erreurs_mot_de_passe,
+    hacher,
+    mot_de_passe_temporaire,
+    nouveau_jeton,
+    verifier,
+)
 from banksynth.espace.tables import (
     ROLES,
     Connexion,
@@ -431,22 +437,40 @@ def creer_utilisateur(
     email = _norme(entree.email)
     if s.scalar(select(Utilisateur).where(Utilisateur.email == email)):
         raise HTTPException(409, {"raison": "email_existe"})
+    temporaire = mot_de_passe_temporaire()
     u = Utilisateur(
         nom=entree.name.strip(),
         email=email,
         role=entree.role,
         equipe=entree.team.strip(),
-        hash_mdp=hacher(nouveau_jeton()[0]),
-        doit_changer=False,
+        hash_mdp=hacher(temporaire),
+        doit_changer=True,  # le mot de passe temporaire doit être changé à la première connexion
     )
     s.add(u)
     s.flush()
-    lien = _lien_reinit(s, msg, u, "invitation")
+    msg.envoyer(
+        s,
+        u.email,
+        "Votre compte BankSynth est créé",
+        "invitation",
+        f"Bienvenue {u.nom}",
+        [
+            "Votre compte sur la console anti-fraude BankSynth vient d'être créé par "
+            f"{admin.nom}, administrateur.",
+            f"<b>Identifiant :</b> {u.email}<br><b>Rôle :</b> {NOMS_ROLES[u.role]}"
+            + (f"<br><b>Équipe :</b> {u.equipe}" if u.equipe else ""),
+            f'<b>Mot de passe temporaire :</b> <code style="font-size:16px">{temporaire}</code>',
+            "À la première connexion, la console vous demandera de choisir votre propre mot de "
+            "passe. Ne transférez pas cet email, supprimez-le une fois le mot de passe changé.",
+        ],
+        ("Se connecter à la console", msg.lien("/connexion")),
+    )
     journaliser(s, admin, f"compte créé ({NOMS_ROLES[u.role]})", email)
+    # Sans SMTP (démo hors ligne), l'administrateur voit le mot de passe temporaire.
     return {
         "user": profil(u),
         "emailSent": msg.config.active,
-        "link": None if msg.config.active else lien,
+        "tempPassword": None if msg.config.active else temporaire,
     }
 
 
